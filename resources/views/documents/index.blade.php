@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <html lang="uz">
 <head>
+<form method="POST" action="{{ route('logout') }}">
+    @csrf
+    <button type="submit" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded text-sm">
+        Chiqish
+    </button>
+</form>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Nukus filiali — EDO Portal</title>
