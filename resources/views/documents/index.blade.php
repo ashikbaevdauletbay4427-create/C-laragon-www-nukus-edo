@@ -4,6 +4,23 @@
 @section('page_title', 'Topshiriqlar / Hujjatlar')
 
 @section('content')
+    @php
+        $sourceLabels = [
+            'institut' => 'Institut',
+            'sport_vazirligi' => 'Sport vazirligi',
+            'joqorgi_kenges' => 'Jo‘qorg‘i Kenges',
+            'sport_akademiyasi' => 'Sport akademiyasi',
+            'tizim_tashkilotlari' => 'Tizim tashkilotlari',
+            'boshqa_idorlar' => 'Boshqa vazirlik, idora va tashkilotlar',
+            'shaxslar' => 'Yuridik va jismoniy shaxslar',
+            // Eski qiymatlar uchun zaxira moslik
+            'topshiriq' => 'Institut',
+            'bildirishnoma' => 'Tizim tashkilotlari',
+            'buyruq' => 'Sport vazirligi',
+            'xat' => 'Boshqa vazirlik, idora va tashkilotlar',
+        ];
+    @endphp
+
     @if (session('success'))
         <div class="mb-4 px-4 py-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
             {{ session('success') }}
@@ -27,10 +44,13 @@
                    class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
 
             <select name="category" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                <option value="topshiriq" @selected(old('category') === 'topshiriq')>Topshiriq</option>
-                <option value="bildirishnoma" @selected(old('category') === 'bildirishnoma')>Bildirishnoma</option>
-                <option value="buyruq" @selected(old('category') === 'buyruq')>Buyruq</option>
-                <option value="xat" @selected(old('category') === 'xat')>Xat</option>
+                <option value="institut" @selected(old('category', 'institut') === 'institut')>Institut</option>
+                <option value="sport_vazirligi" @selected(old('category') === 'sport_vazirligi')>Sport vazirligi</option>
+                <option value="joqorgi_kenges" @selected(old('category') === 'joqorgi_kenges')>Jo‘qorg‘i Kenges</option>
+                <option value="sport_akademiyasi" @selected(old('category') === 'sport_akademiyasi')>Sport akademiyasi</option>
+                <option value="tizim_tashkilotlari" @selected(old('category') === 'tizim_tashkilotlari')>Tizim tashkilotlari</option>
+                <option value="boshqa_idorlar" @selected(old('category') === 'boshqa_idorlar')>Boshqa vazirlik, idora va tashkilotlar</option>
+                <option value="shaxslar" @selected(old('category') === 'shaxslar')>Yuridik va jismoniy shaxslar</option>
             </select>
 
             <input type="file" name="file"
@@ -102,7 +122,7 @@
             <table class="w-full text-sm text-left">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
                     <tr>
-                        <th class="px-4 py-3">Raqam / Mavzu</th>
+                        <th class="px-4 py-3">Raqam / Manba / Mavzu</th>
                         <th class="px-4 py-3">Kimga</th>
                         <th class="px-4 py-3">Muddat</th>
                         <th class="px-4 py-3">Holat / Sabab</th>
@@ -117,6 +137,7 @@
                             $dueDate = $doc->deadline ? \Illuminate\Support\Carbon::parse($doc->deadline)->startOfDay() : null;
                             $daysLeft = $dueDate ? now()->startOfDay()->diffInDays($dueDate, false) : null;
                             $isOverdue = !$isDone && $daysLeft !== null && $daysLeft < 0;
+                            $sourceText = $sourceLabels[$doc->category] ?? ($doc->category ?? 'Institut');
 
                             $badge = match($doc->status) {
                                 'bajarildi', 'tasdiqlandi' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -127,7 +148,10 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70 align-top">
                             <td class="px-4 py-3">
-                                <div class="text-xs text-slate-400">{{ $doc->doc_number ?? ('2026/' . $doc->id) }} • {{ $doc->category ?? 'topshiriq' }}</div>
+                                <div class="text-xs text-slate-400">
+                                    {{ $doc->doc_number ?? ('2026/' . $doc->id) }} •
+                                    <span class="text-blue-700 font-medium">{{ $sourceText }}</span>
+                                </div>
                                 <div class="font-medium text-slate-800">{{ $doc->title }}</div>
                                 @if ($doc->description)
                                     <div class="text-xs text-slate-500 mt-0.5">{{ $doc->description }}</div>
