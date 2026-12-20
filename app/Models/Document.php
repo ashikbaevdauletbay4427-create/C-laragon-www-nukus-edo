@@ -39,6 +39,11 @@ class Document extends Model
         return $this->belongsTo(User::class, 'receiver_id');
     }
 
+    public function assignee(): BelongsTo
+    {
+        return $this->receiver();
+    }
+
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
