@@ -10,8 +10,15 @@ use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
 {
+    private function ensureAdmin(): void
+    {
+        abort_unless(auth()->user()?->role === 'admin', 403, 'Bu bo‘limga faqat administrator kira oladi.');
+    }
+
     public function index()
     {
+        $this->ensureAdmin();
+
         $departments = Department::withCount('users')->orderBy('name')->get();
         $users = User::with('department')->latest()->get();
 
@@ -20,6 +27,8 @@ class AdminController extends Controller
 
     public function storeDepartment(Request $request)
     {
+        $this->ensureAdmin();
+
         $data = $request->validate([
             'name' => 'required|string|max:180|unique:departments,name',
             'code' => 'nullable|string|max:32',
@@ -36,6 +45,8 @@ class AdminController extends Controller
 
     public function updateDepartment(Request $request, Department $department)
     {
+        $this->ensureAdmin();
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:180', Rule::unique('departments', 'name')->ignore($department->id)],
             'code' => ['nullable', 'string', 'max:32'],
@@ -53,6 +64,8 @@ class AdminController extends Controller
 
     public function destroyDepartment(Department $department)
     {
+        $this->ensureAdmin();
+
         if ($department->users()->exists()) {
             return back()->withErrors(['department' => 'Avval ushbu bo‘limdagi xodimlarni boshqa bo‘limga o‘tkazing.']);
         }
@@ -64,6 +77,8 @@ class AdminController extends Controller
 
     public function storeUser(Request $request)
     {
+        $this->ensureAdmin();
+
         $data = $request->validate([
             'name' => 'required|string|max:150',
             'email' => 'required|email|unique:users,email',
@@ -87,13 +102,15 @@ class AdminController extends Controller
 
     public function updateUser(Request $request, User $user)
     {
+        $this->ensureAdmin();
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:6'],
             'department_id' => ['required', 'exists:departments,id'],
             'role' => ['required', 'in:admin,director,head,staff'],
-            'position' => ['nullable', 'string', 'max:150'],
+            'position' => ['nullable', 'string|max:150'],
         ]);
 
         $payload = [
@@ -115,6 +132,8 @@ class AdminController extends Controller
 
     public function destroyUser(User $user)
     {
+        $this->ensureAdmin();
+
         if (auth()->id() === $user->id) {
             return back()->withErrors(['user' => 'O‘zingizning joriy hisobingizni o‘chira olmaysiz.']);
         }

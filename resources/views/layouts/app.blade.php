@@ -25,10 +25,12 @@
                    class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('documents.*') ? 'bg-blue-600 text-white font-medium' : 'text-slate-700 hover:bg-slate-100' }}">
                     Topshiriqlar / Hujjatlar
                 </a>
-                <a href="{{ route('admin.users') }}"
-                   class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.*') ? 'bg-blue-600 text-white font-medium' : 'text-slate-700 hover:bg-slate-100' }}">
-                    Bo‘limlar va Xodimlar
-                </a>
+                @if (auth()->check() && auth()->user()->role === 'admin')
+                    <a href="{{ route('admin.users') }}"
+                       class="block px-3 py-2.5 rounded-lg {{ request()->routeIs('admin.*') ? 'bg-blue-600 text-white font-medium' : 'text-slate-700 hover:bg-slate-100' }}">
+                        Bo‘limlar va Xodimlar
+                    </a>
+                @endif
             </nav>
         </div>
 
@@ -55,7 +57,15 @@
         {{-- Yuqori panel --}}
         <header class="bg-white border-b border-slate-200 px-6 py-3 flex items-center justify-between">
             <h1 class="text-lg font-semibold text-slate-800">@yield('page_title', 'Bosh sahifa')</h1>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-4">
+                @auth
+                    <div class="text-xs text-slate-600 hidden sm:flex items-center gap-2">
+                        <span class="font-medium text-slate-800">{{ auth()->user()->name }}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                            {{ auth()->user()->role }}
+                        </span>
+                    </div>
+                @endauth
                 <a href="{{ route('documents.index') }}"
                    class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg">
                     + Topshiriq / Hujjat
