@@ -14,16 +14,7 @@
             'boshqa_idorlar' => 'Boshqa vazirlik, idora va tashkilotlar',
             'shaxslar' => 'Yuridik va jismoniy shaxslar',
         ];
-        $docTypeLabels = [
-            'xat' => 'Xat',
-            'buyruq' => 'Buyruq',
-            'topshiriq' => 'Topshiriq',
-            'bildirishnoma' => 'Bildirishnoma',
-            'qaror' => 'Qaror',
-            'bayonnoma' => 'Bayonnoma',
-            'murojaat' => 'Murojaat',
-        ];
-        $execTypeLabels = [
+        $docTypeLabels = [ 'xat' => 'Xat', 'buyruq' => 'Buyruq', 'topshiriq' => 'Topshiriq', 'bildirishnoma' => 'Bildirishnoma', 'qaror' => 'Qaror', 'bayonnoma' => 'Bayonnoma', 'murojaat' => 'Murojaat', ];$execTypeLabels = [
             'bajarish_uchun' => 'Bajarish uchun',
             'malumot_uchun' => 'Ma’lumot uchun',
         ];
@@ -52,17 +43,20 @@
                    class="md:col-span-2 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
 
             <select name="category" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                @foreach ($sourceLabels as $key => $label)
-                    <option value="{{ $key }}" @selected(old('category', 'institut') === $key)>{{ $label }}</option>
+                @foreach ($sourceLabels as $key =>$label)
+                    <option value="{{ $key }}" @selected(old('category', 'institut') === $key)>{{$label }}</option>
                 @endforeach
             </select>
 
-            <input type="file" name="file"
-                   class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+            <div>
+                <label class="block text-[11px] text-slate-500 mb-1">Asosiy fayl (ixtiyoriy)</label>
+                <input type="file" name="file"
+                       class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+            </div>
 
             <select name="doc_type" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                @foreach ($docTypeLabels as $key => $label)
-                    <option value="{{ $key }}" @selected(old('doc_type', 'xat') === $key)>{{ $label }}</option>
+                @foreach ($docTypeLabels as $key =>$label)
+                    <option value="{{ $key }}" @selected(old('doc_type', 'xat') === $key)>{{$label }}</option>
                 @endforeach
             </select>
 
@@ -75,7 +69,7 @@
             <select name="department_id" id="deptSelect" required
                     class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="">Bo‘limni tanlang</option>
-                @foreach ($departments as $dept)
+                @foreach ($departments as$dept)
                     <option value="{{ $dept->id }}" @selected((string) old('department_id') === (string) $dept->id)>
                         {{ $dept->name }}
                     </option>
@@ -85,13 +79,19 @@
             <select name="receiver_id" id="receiverSelect"
                     class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="">Umumiy bo‘limga yuborilsin</option>
-                @foreach ($users as $u)
+                @foreach ($users as$u)
                     <option value="{{ $u->id }}" data-dept="{{ $u->department_id }}"
                             @selected((string) old('receiver_id') === (string) $u->id)>
-                        {{ $u->name }} ({{ $u->department->name ?? 'Bo‘limsiz' }})
+                        {{ $u->name }} ({{$u->department->name ?? 'Bo‘limsiz' }})
                     </option>
                 @endforeach
             </select>
+
+            <div class="md:col-span-2">
+                <label class="block text-[11px] text-slate-500 mb-1">Xat ilovalari (bir nechta fayl tanlash mumkin)</label>
+                <input type="file" name="attachments[]" multiple
+                       class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+            </div>
 
             <input type="text" name="description" value="{{ old('description') }}"
                    placeholder="Qo‘shimcha izoh yoki ijro talabi (ixtiyoriy)"
@@ -147,25 +147,32 @@
                         <th class="px-4 py-3">Raqam / Manba / Tur / Mavzu</th>
                         <th class="px-4 py-3">Kimga</th>
                         <th class="px-4 py-3">Muddat</th>
-                        <th class="px-4 py-3">Holat / Sabab</th>
-                        <th class="px-4 py-3">Fayl</th>
-                        <th class="px-4 py-3">Ijro amali</th>
+                        <th class="px-4 py-3">Holat / Javob</th>
+                        <th class="px-4 py-3">Fayl va ilovalar</th>
+                        <th class="px-4 py-3">Ijro va javob yuborish</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @forelse ($documents as $doc)
+                    @forelse ($documents as$doc)
                         @php
                             $isDone = in_array($doc->status, ['bajarildi', 'tasdiqlandi'], true);
                             $isInfo = ($doc->execution_type ?? 'bajarish_uchun') === 'malumot_uchun';
                             $dueDate = $doc->deadline ? \Illuminate\Support\Carbon::parse($doc->deadline)->startOfDay() : null;
                             $daysLeft = $dueDate ? now()->startOfDay()->diffInDays($dueDate, false) : null;
-                            $isOverdue = !$isDone && !$isInfo && $daysLeft !== null && $daysLeft < 0;
+                            $isOverdue = !$isDone && !$isInfo && $daysLeft !== null &&$daysLeft < 0;
 
                             $badge = match($doc->status) {
                                 'bajarildi', 'tasdiqlandi' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                 'rad_etildi' => 'bg-red-50 text-red-700 border-red-200',
                                 'ijroda' => 'bg-blue-50 text-blue-700 border-blue-200',
                                 default => 'bg-amber-50 text-amber-700 border-amber-200',
+                            };
+
+                            $stageLabel = match($doc->kanban_stage) {
+                                'qabul_qilingan' => 'Qabul qilingan',
+                                'yuborilgan' => 'Yuborilgan',
+                                'yakunlangan' => 'Yakunlangan',
+                                default => 'Kelib tushgan',
                             };
                         @endphp
                         <tr class="hover:bg-slate-50/70 align-top">
@@ -180,6 +187,9 @@
                                     </span>
                                     <span class="px-1.5 py-0.5 rounded font-medium {{ $isInfo ? 'bg-cyan-50 text-cyan-700 border border-cyan-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
                                         {{ $execTypeLabels[$doc->execution_type ?? 'bajarish_uchun'] ?? 'Bajarish uchun' }}
+                                    </span>
+                                    <span class="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-medium">
+                                        {{ $stageLabel }}
                                     </span>
                                 </div>
                                 <div class="font-medium text-slate-800">{{ $doc->title }}</div>
@@ -211,94 +221,6 @@
                                     <span class="text-slate-400">—</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3 text-xs">
+                            <td class="px-4 py-3 text-xs max-w-xs">
                                 <span class="px-2.5 py-1 rounded-full font-medium border {{ $badge }}">
-                                    {{ $doc->status === 'rad_etildi' ? 'Rad etib qaytarildi' : ($isDone ? 'Bajarildi' : $doc->status) }}
-                                </span>
-                                @if ($doc->status === 'rad_etildi' && $doc->rejection_reason)
-                                    <div class="mt-1.5 text-red-700 bg-red-50 border border-red-100 rounded px-2 py-1 max-w-xs">
-                                        Sabab: {{ $doc->rejection_reason }}
-                                    </div>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3 text-xs whitespace-nowrap">
-                                @if ($doc->file_path)
-                                    <div class="flex items-center gap-2">
-                                        <a href="{{ route('documents.file', $doc) }}" target="_blank"
-                                           class="text-blue-600 hover:underline font-medium">Ko‘rish</a>
-                                        <span class="text-slate-300">|</span>
-                                        <a href="{{ route('documents.download', $doc) }}"
-                                           class="text-emerald-700 hover:underline font-medium">Yuklab olish</a>
-                                    </div>
-                                @else
-                                    <span class="text-slate-400">Yo‘q</span>
-                                @endif
-                            </td>
-                            <td class="px-4 py-3">
-                                <form action="{{ route('documents.status', $doc) }}" method="POST" class="space-y-1.5 min-w-[230px]">
-                                    @csrf
-                                    @method('PATCH')
-                                    <div class="flex items-center gap-1.5">
-                                        <select name="status" onchange="toggleReason(this)"
-                                                class="border border-slate-300 rounded-lg px-2 py-1 text-xs flex-1">
-                                            <option value="kutilmoqda" @selected($doc->status === 'kutilmoqda')>Kutilmoqda</option>
-                                            <option value="ijroda" @selected($doc->status === 'ijroda')>Ijroda</option>
-                                            <option value="bajarildi" @selected(in_array($doc->status, ['bajarildi', 'tasdiqlandi'], true))>Bajarildi</option>
-                                            <option value="rad_etildi" @selected($doc->status === 'rad_etildi')>Rad etib qaytarish</option>
-                                        </select>
-                                        <button type="submit"
-                                                class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-2.5 py-1 rounded-lg">
-                                            Saqlash
-                                        </button>
-                                    </div>
-                                    <input type="text" name="rejection_reason" value="{{ $doc->rejection_reason }}"
-                                           placeholder="Qaytarish sababi..."
-                                           class="reason-input w-full border border-red-300 rounded-lg px-2 py-1 text-xs {{ $doc->status === 'rad_etildi' ? '' : 'hidden' }}">
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">
-                                Topshiriq hali yo‘q.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <script>
-        const deptSelect = document.getElementById('deptSelect');
-        const receiverSelect = document.getElementById('receiverSelect');
-        const execTypeSelect = document.getElementById('execTypeSelect');
-        const deadlineInput = document.getElementById('deadlineInput');
-        const allReceiverOptions = receiverSelect ? Array.from(receiverSelect.options).slice(1) : [];
-
-        deptSelect?.addEventListener('change', () => {
-            const deptId = deptSelect.value;
-            if (receiverSelect) {
-                receiverSelect.value = '';
-            }
-            allReceiverOptions.forEach(opt => {
-                opt.hidden = Boolean(deptId && opt.dataset.dept !== deptId);
-            });
-        });
-
-        function syncDeadlineRequirement() {
-            if (!execTypeSelect || !deadlineInput) return;
-            const isInfo = execTypeSelect.value === 'malumot_uchun';
-            deadlineInput.required = !isInfo;
-            deadlineInput.placeholder = isInfo ? 'Muddat (ixtiyoriy)' : '';
-        }
-        execTypeSelect?.addEventListener('change', syncDeadlineRequirement);
-        syncDeadlineRequirement();
-
-        function toggleReason(selectEl) {
-            const input = selectEl.closest('form')?.querySelector('.reason-input');
-            if (!input) return;
-            input.classList.toggle('hidden', selectEl.value !== 'rad_etildi');
-        }
-    </script>
-@endsection
+                                    {{ $doc->status === 'rad_etildi' ? 'Rad etib qaytarildi' : ($isDone ? 'Bajarildi
