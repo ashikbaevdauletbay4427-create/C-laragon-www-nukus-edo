@@ -19,6 +19,16 @@ class DashboardController extends Controller
         'shaxslar' => 'Yuridik va jismoniy shaxslar',
     ];
 
+    public const DOC_TYPES = [
+        'xat' => 'Xat',
+        'buyruq' => 'Buyruq',
+        'topshiriq' => 'Topshiriq',
+        'bildirishnoma' => 'Bildirishnoma',
+        'qaror' => 'Qaror',
+        'bayonnoma' => 'Bayonnoma',
+        'murojaat' => 'Murojaat',
+    ];
+
     public function index(Request $request)
     {
         $query = Document::with(['department', 'receiver', 'sender']);
@@ -38,8 +48,23 @@ class DashboardController extends Controller
             }
         }
 
+        if ($request->filled('doc_type')) {
+            $docType = $request->string('doc_type')->toString();
+            if (array_key_exists($docType, self::DOC_TYPES)) {
+                $query->where('doc_type', $docType);
+            }
+        }
+
+        if ($request->filled('execution_type')) {
+            $execType = $request->string('execution_type')->toString();
+            if (in_array($execType, ['bajarish_uchun', 'malumot_uchun'], true)) {
+                $query->where('execution_type', $execType);
+            }
+        }
+
         if ($request->boolean('overdue')) {
-            $query->whereNotNull('deadline')
+            $query->where('execution_type', '!=', 'malumot_uchun')
+                ->whereNotNull('deadline')
                 ->whereDate('deadline', '<', now()->toDateString())
                 ->whereNotIn('status', ['bajarildi', 'tasdiqlandi', 'yopilgan'])
                 ->where('kanban_stage', '!=', 'yakunlangan');
@@ -50,6 +75,9 @@ class DashboardController extends Controller
         $closedStatuses = ['bajarildi', 'tasdiqlandi', 'yopilgan'];
 
         $lateDone = $documents->filter(function ($d) use ($closedStatuses) {
+            if (($d->execution_type ?? 'bajarish_uchun') === 'malumot_uchun') {
+                return false;
+            }
             $isClosed = in_array($d->status, $closedStatuses, true) || $d->kanban_stage === 'yakunlangan';
             if (!$isClosed || !$d->deadline) {
                 return false;
@@ -59,6 +87,9 @@ class DashboardController extends Controller
         })->count();
 
         $overdue = $documents->filter(function ($d) use ($closedStatuses) {
+            if (($d->execution_type ?? 'bajarish_uchun') === 'malumot_uchun') {
+                return false;
+            }
             $isClosed = in_array($d->status, $closedStatuses, true) || $d->kanban_stage === 'yakunlangan';
             return !$isClosed && $d->deadline && $d->deadline->copy()->startOfDay()->lt(now()->startOfDay());
         })->count();
@@ -71,33 +102,44 @@ class DashboardController extends Controller
             'overdue' => $overdue,
         ];
 
+        $resolveStage = function ($doc) use ($closedStatuses) {
+            if ($doc->kanban_stage === 'yakunlangan' || in_array($doc->status, $closedStatuses, true)) {
+                return 'yakunlangan';
+            }
+
+            return in_array($doc->kanban_stage, ['kelib_tushgan', 'qabul_qilingan', 'yuborilgan'], true)
+                ? $doc->kanban_stage
+                : 'kelib_tushgan';
+        };
+
         $columns = [
             'kelib_tushgan' => [
                 'title' => 'Kelib tushgan',
                 'color' => 'amber',
-                'items' => $documents->filter(fn ($d) => ($d->kanban_stage ?: 'kelib_tushgan') === 'kelib_tushgan'),
+                'items' => $documents->filter(fn ($d) => $resolveStage($d) === 'kelib_tushgan'),
             ],
             'qabul_qilingan' => [
                 'title' => 'Qabul qilingan',
                 'color' => 'blue',
-                'items' => $documents->filter(fn ($d) => $d->kanban_stage === 'qabul_qilingan'),
+                'items' => $documents->filter(fn ($d) => $resolveStage($d) === 'qabul_qilingan'),
             ],
             'yuborilgan' => [
                 'title' => 'Yuborilgan',
                 'color' => 'purple',
-                'items' => $documents->filter(fn ($d) => $d->kanban_stage === 'yuborilgan'),
+                'items' => $documents->filter(fn ($d) => $resolveStage($d) === 'yuborilgan'),
             ],
             'yakunlangan' => [
                 'title' => 'Yakunlangan',
                 'color' => 'emerald',
-                'items' => $documents->filter(fn ($d) => $d->kanban_stage === 'yakunlangan'),
+                'items' => $documents->filter(fn ($d) => $resolveStage($d) === 'yakunlangan'),
             ],
         ];
 
         $departments = Department::orderBy('name')->get();
         $sources = self::SOURCES;
+        $docTypes = self::DOC_TYPES;
 
-        return view('dashboard.index', compact('stats', 'columns', 'departments', 'sources'));
+        return view('dashboard.index', compact('stats', 'columns', 'departments', 'sources', 'docTypes'));
     }
 
     public function moveStage(Request $request, Document $document)

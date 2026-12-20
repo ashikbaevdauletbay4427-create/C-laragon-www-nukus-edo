@@ -13,11 +13,19 @@
             'tizim_tashkilotlari' => 'Tizim tashkilotlari',
             'boshqa_idorlar' => 'Boshqa vazirlik, idora va tashkilotlar',
             'shaxslar' => 'Yuridik va jismoniy shaxslar',
-            // Eski qiymatlar uchun zaxira moslik
-            'topshiriq' => 'Institut',
-            'bildirishnoma' => 'Tizim tashkilotlari',
-            'buyruq' => 'Sport vazirligi',
-            'xat' => 'Boshqa vazirlik, idora va tashkilotlar',
+        ];
+        $docTypeLabels = [
+            'xat' => 'Xat',
+            'buyruq' => 'Buyruq',
+            'topshiriq' => 'Topshiriq',
+            'bildirishnoma' => 'Bildirishnoma',
+            'qaror' => 'Qaror',
+            'bayonnoma' => 'Bayonnoma',
+            'murojaat' => 'Murojaat',
+        ];
+        $execTypeLabels = [
+            'bajarish_uchun' => 'Bajarish uchun',
+            'malumot_uchun' => 'Ma’lumot uchun',
         ];
     @endphp
 
@@ -37,24 +45,32 @@
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-6">
         <h2 class="text-sm font-semibold text-slate-800 mb-4">Yangi topshiriq / hujjat yuborish</h2>
         <form action="{{ route('documents.store') }}" method="POST" enctype="multipart/form-data"
-              class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              class="grid grid-cols-1 md:grid-cols-4 gap-4">
             @csrf
 
             <input type="text" name="title" value="{{ old('title') }}" placeholder="Topshiriq yoki hujjat mavzusi" required
-                   class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                   class="md:col-span-2 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
 
             <select name="category" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                <option value="institut" @selected(old('category', 'institut') === 'institut')>Institut</option>
-                <option value="sport_vazirligi" @selected(old('category') === 'sport_vazirligi')>Sport vazirligi</option>
-                <option value="joqorgi_kenges" @selected(old('category') === 'joqorgi_kenges')>Jo‘qorg‘i Kenges</option>
-                <option value="sport_akademiyasi" @selected(old('category') === 'sport_akademiyasi')>Sport akademiyasi</option>
-                <option value="tizim_tashkilotlari" @selected(old('category') === 'tizim_tashkilotlari')>Tizim tashkilotlari</option>
-                <option value="boshqa_idorlar" @selected(old('category') === 'boshqa_idorlar')>Boshqa vazirlik, idora va tashkilotlar</option>
-                <option value="shaxslar" @selected(old('category') === 'shaxslar')>Yuridik va jismoniy shaxslar</option>
+                @foreach ($sourceLabels as $key => $label)
+                    <option value="{{ $key }}" @selected(old('category', 'institut') === $key)>{{ $label }}</option>
+                @endforeach
             </select>
 
             <input type="file" name="file"
                    class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+
+            <select name="doc_type" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                @foreach ($docTypeLabels as $key => $label)
+                    <option value="{{ $key }}" @selected(old('doc_type', 'xat') === $key)>{{ $label }}</option>
+                @endforeach
+            </select>
+
+            <select name="execution_type" id="execTypeSelect"
+                    class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                <option value="bajarish_uchun" @selected(old('execution_type', 'bajarish_uchun') === 'bajarish_uchun')>Bajarish uchun (Nazoratda)</option>
+                <option value="malumot_uchun" @selected(old('execution_type') === 'malumot_uchun')>Ma’lumot uchun</option>
+            </select>
 
             <select name="department_id" id="deptSelect" required
                     class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
@@ -77,19 +93,17 @@
                 @endforeach
             </select>
 
-            <div class="flex items-center gap-2">
-                <input type="date" name="deadline" value="{{ old('deadline') }}" required min="{{ now()->toDateString() }}"
+            <input type="text" name="description" value="{{ old('description') }}"
+                   placeholder="Qo‘shimcha izoh yoki ijro talabi (ixtiyoriy)"
+                   class="md:col-span-2 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+
+            <div class="md:col-span-2 flex items-center gap-2">
+                <input type="date" name="deadline" id="deadlineInput" value="{{ old('deadline') }}" required min="{{ now()->toDateString() }}"
                        class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 <button type="submit"
-                        class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg px-4 py-2 whitespace-nowrap transition">
+                        class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg px-5 py-2 whitespace-nowrap transition">
                     + Yuborish
                 </button>
-            </div>
-
-            <div class="md:col-span-3">
-                <input type="text" name="description" value="{{ old('description') }}"
-                       placeholder="Qo‘shimcha izoh yoki ijro talabi (ixtiyoriy)"
-                       class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
             </div>
         </form>
     </div>
@@ -98,10 +112,18 @@
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold text-slate-800">Topshiriqlar reyestri (Jami: {{ $documents->count() }} ta)</h2>
-            <div class="flex items-center gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
                 <a href="{{ route('documents.index') }}"
-                   class="px-2.5 py-1 rounded border {{ !request('status') && !request('overdue') ? 'bg-slate-900 text-white border-slate-900' : 'text-slate-600 border-slate-200' }}">
+                   class="px-2.5 py-1 rounded border {{ !request('status') && !request('overdue') && !request('execution_type') ? 'bg-slate-900 text-white border-slate-900' : 'text-slate-600 border-slate-200' }}">
                     Barchasi
+                </a>
+                <a href="{{ route('documents.index', ['execution_type' => 'bajarish_uchun']) }}"
+                   class="px-2.5 py-1 rounded border {{ request('execution_type') === 'bajarish_uchun' ? 'bg-blue-600 text-white border-blue-600' : 'text-blue-700 border-blue-200 bg-blue-50' }}">
+                    Bajarish uchun
+                </a>
+                <a href="{{ route('documents.index', ['execution_type' => 'malumot_uchun']) }}"
+                   class="px-2.5 py-1 rounded border {{ request('execution_type') === 'malumot_uchun' ? 'bg-cyan-600 text-white border-cyan-600' : 'text-cyan-700 border-cyan-200 bg-cyan-50' }}">
+                    Ma’lumot uchun
                 </a>
                 <a href="{{ route('documents.index', ['overdue' => 1]) }}"
                    class="px-2.5 py-1 rounded border {{ request('overdue') ? 'bg-red-600 text-white border-red-600' : 'text-red-700 border-red-200 bg-red-50' }}">
@@ -122,7 +144,7 @@
             <table class="w-full text-sm text-left">
                 <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
                     <tr>
-                        <th class="px-4 py-3">Raqam / Manba / Mavzu</th>
+                        <th class="px-4 py-3">Raqam / Manba / Tur / Mavzu</th>
                         <th class="px-4 py-3">Kimga</th>
                         <th class="px-4 py-3">Muddat</th>
                         <th class="px-4 py-3">Holat / Sabab</th>
@@ -134,10 +156,10 @@
                     @forelse ($documents as $doc)
                         @php
                             $isDone = in_array($doc->status, ['bajarildi', 'tasdiqlandi'], true);
+                            $isInfo = ($doc->execution_type ?? 'bajarish_uchun') === 'malumot_uchun';
                             $dueDate = $doc->deadline ? \Illuminate\Support\Carbon::parse($doc->deadline)->startOfDay() : null;
                             $daysLeft = $dueDate ? now()->startOfDay()->diffInDays($dueDate, false) : null;
-                            $isOverdue = !$isDone && $daysLeft !== null && $daysLeft < 0;
-                            $sourceText = $sourceLabels[$doc->category] ?? ($doc->category ?? 'Institut');
+                            $isOverdue = !$isDone && !$isInfo && $daysLeft !== null && $daysLeft < 0;
 
                             $badge = match($doc->status) {
                                 'bajarildi', 'tasdiqlandi' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -148,9 +170,17 @@
                         @endphp
                         <tr class="hover:bg-slate-50/70 align-top">
                             <td class="px-4 py-3">
-                                <div class="text-xs text-slate-400">
-                                    {{ $doc->doc_number ?? ('2026/' . $doc->id) }} •
-                                    <span class="text-blue-700 font-medium">{{ $sourceText }}</span>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px] mb-1">
+                                    <span class="text-slate-400">{{ $doc->doc_number ?? ('2026/' . $doc->id) }}</span>
+                                    <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">
+                                        {{ $sourceLabels[$doc->category] ?? ($doc->category ?? 'Institut') }}
+                                    </span>
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                                        {{ $docTypeLabels[$doc->doc_type ?? 'xat'] ?? ($doc->doc_type ?? 'Xat') }}
+                                    </span>
+                                    <span class="px-1.5 py-0.5 rounded font-medium {{ $isInfo ? 'bg-cyan-50 text-cyan-700 border border-cyan-200' : 'bg-amber-50 text-amber-700 border border-amber-200' }}">
+                                        {{ $execTypeLabels[$doc->execution_type ?? 'bajarish_uchun'] ?? 'Bajarish uchun' }}
+                                    </span>
                                 </div>
                                 <div class="font-medium text-slate-800">{{ $doc->title }}</div>
                                 @if ($doc->description)
@@ -164,7 +194,9 @@
                                 </div>
                             </td>
                             <td class="px-4 py-3 text-xs whitespace-nowrap">
-                                @if ($dueDate)
+                                @if ($isInfo && !$dueDate)
+                                    <span class="text-cyan-700 font-medium">Nazoratsiz</span>
+                                @elseif ($dueDate)
                                     <div class="font-medium text-slate-800">{{ $dueDate->format('d.m.Y') }}</div>
                                     @if ($isDone)
                                         <span class="text-emerald-600">Yopilgan</span>
@@ -235,6 +267,8 @@
     <script>
         const deptSelect = document.getElementById('deptSelect');
         const receiverSelect = document.getElementById('receiverSelect');
+        const execTypeSelect = document.getElementById('execTypeSelect');
+        const deadlineInput = document.getElementById('deadlineInput');
         const allReceiverOptions = receiverSelect ? Array.from(receiverSelect.options).slice(1) : [];
 
         deptSelect?.addEventListener('change', () => {
@@ -246,6 +280,15 @@
                 opt.hidden = Boolean(deptId && opt.dataset.dept !== deptId);
             });
         });
+
+        function syncDeadlineRequirement() {
+            if (!execTypeSelect || !deadlineInput) return;
+            const isInfo = execTypeSelect.value === 'malumot_uchun';
+            deadlineInput.required = !isInfo;
+            deadlineInput.placeholder = isInfo ? 'Muddat (ixtiyoriy)' : '';
+        }
+        execTypeSelect?.addEventListener('change', syncDeadlineRequirement);
+        syncDeadlineRequirement();
 
         function toggleReason(selectEl) {
             const input = selectEl.closest('form')?.querySelector('.reason-input');

@@ -14,6 +14,15 @@
             'boshqa_idorlar' => 'Boshqa vazirlik, idora va tashkilotlar',
             'shaxslar' => 'Yuridik va jismoniy shaxslar',
         ];
+        $docTypes = $docTypes ?? [
+            'xat' => 'Xat',
+            'buyruq' => 'Buyruq',
+            'topshiriq' => 'Topshiriq',
+            'bildirishnoma' => 'Bildirishnoma',
+            'qaror' => 'Qaror',
+            'bayonnoma' => 'Bayonnoma',
+            'murojaat' => 'Murojaat',
+        ];
     @endphp
 
     {{-- KPI kartalar --}}
@@ -40,14 +49,14 @@
         </div>
     </div>
 
-    {{-- Manba (qayerdan kelgani) bo‘yicha filtrlar --}}
-    <div class="flex flex-wrap items-center gap-2 mb-5 text-xs">
+    {{-- Manba bo‘yicha filtrlar --}}
+    <div class="flex flex-wrap items-center gap-2 mb-3 text-xs">
         <a href="{{ route('dashboard') }}"
-           class="px-3.5 py-1.5 rounded-full border font-medium {{ !request('category') && !request('overdue') ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50' }}">
+           class="px-3.5 py-1.5 rounded-full border font-medium {{ !request('category') && !request('overdue') && !request('doc_type') && !request('execution_type') ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50' }}">
             Barchasi
         </a>
         @foreach ($sources as $key => $label)
-            <a href="{{ route('dashboard', ['category' => $key]) }}"
+            <a href="{{ route('dashboard', array_filter(['category' => $key, 'doc_type' => request('doc_type'), 'execution_type' => request('execution_type')])) }}"
                class="px-3.5 py-1.5 rounded-full border font-medium {{ request('category') === $key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50' }}">
                 {{ $label }}
             </a>
@@ -56,6 +65,24 @@
            class="px-3.5 py-1.5 rounded-full border font-medium {{ request('overdue') ? 'bg-red-600 text-white border-red-600' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' }}">
             Muddati o‘tgan
         </a>
+    </div>
+
+    {{-- Hujjat turi va ijro maqsadi bo‘yicha qo‘shimcha filtrlar --}}
+    <div class="flex flex-wrap items-center gap-2 mb-5 text-xs">
+        <a href="{{ route('dashboard', array_filter(['category' => request('category'), 'doc_type' => request('doc_type'), 'execution_type' => 'bajarish_uchun'])) }}"
+           class="px-3 py-1 rounded-lg border font-medium {{ request('execution_type') === 'bajarish_uchun' ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-slate-700 border-slate-200' }}">
+            Bajarish uchun
+        </a>
+        <a href="{{ route('dashboard', array_filter(['category' => request('category'), 'doc_type' => request('doc_type'), 'execution_type' => 'malumot_uchun'])) }}"
+           class="px-3 py-1 rounded-lg border font-medium {{ request('execution_type') === 'malumot_uchun' ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white text-slate-700 border-slate-200' }}">
+            Ma’lumot uchun
+        </a>
+        @foreach ($docTypes as $key => $label)
+            <a href="{{ route('dashboard', array_filter(['category' => request('category'), 'execution_type' => request('execution_type'), 'doc_type' => $key])) }}"
+               class="px-2.5 py-1 rounded-lg border {{ request('doc_type') === $key ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200' }}">
+                {{ $label }}
+            </a>
+        @endforeach
     </div>
 
     {{-- Kanban ustunlari --}}
@@ -81,16 +108,29 @@
                     @forelse ($col['items'] as $doc)
                         @php
                             $isClosed = in_array($doc->status, ['bajarildi', 'tasdiqlandi', 'yopilgan'], true) || $doc->kanban_stage === 'yakunlangan';
+                            $isInfo = ($doc->execution_type ?? 'bajarish_uchun') === 'malumot_uchun';
                             $due = $doc->deadline ? \Illuminate\Support\Carbon::parse($doc->deadline)->startOfDay() : null;
                             $diff = $due ? now()->startOfDay()->diffInDays($due, false) : null;
-                            $isOverdue = !$isClosed && $diff !== null && $diff < 0;
-                            $sourceLabel = $sources[$doc->category] ?? ($doc->category ?? 'Manba ko‘rsatilmagan');
+                            $isOverdue = !$isClosed && !$isInfo && $diff !== null && $diff < 0;
+                            $sourceLabel = $sources[$doc->category] ?? ($doc->category ?? 'Institut');
+                            $docTypeLabel = $docTypes[$doc->doc_type ?? 'xat'] ?? ($doc->doc_type ?? 'Xat');
+                            $currentStage = $isClosed
+                                ? 'yakunlangan'
+                                : (in_array($doc->kanban_stage, ['kelib_tushgan', 'qabul_qilingan', 'yuborilgan'], true) ? $doc->kanban_stage : 'kelib_tushgan');
                         @endphp
                         <div class="bg-white rounded-xl border {{ $isOverdue ? 'border-red-300' : 'border-slate-200' }} p-3.5 shadow-sm space-y-2">
-                            <div class="flex items-center justify-between gap-2 text-[11px]">
-                                <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold truncate">
-                                    {{ $sourceLabel }}
-                                </span>
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 font-semibold">
+                                        {{ $sourceLabel }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">
+                                        {{ $docTypeLabel }}
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded font-medium {{ $isInfo ? 'bg-cyan-50 text-cyan-700' : 'bg-amber-50 text-amber-700' }}">
+                                        {{ $isInfo ? 'Ma’lumot uchun' : 'Bajarish uchun' }}
+                                    </span>
+                                </div>
                                 <span class="text-slate-400 shrink-0">#{{ $doc->id }}</span>
                             </div>
 
@@ -101,7 +141,9 @@
                             <div class="text-xs text-slate-600 space-y-0.5">
                                 <div>Mas’ul: <span class="font-medium text-slate-800">{{ $doc->receiver->name ?? ($doc->sender->name ?? 'Umumiy bo‘lim') }}</span></div>
                                 <div>Bo‘lim: <span class="text-slate-700">{{ $doc->department->name ?? '—' }}</span></div>
-                                @if ($due)
+                                @if ($isInfo && !$due)
+                                    <div class="text-cyan-700 font-medium">Muddat: Nazoratsiz (ma’lumot uchun)</div>
+                                @elseif ($due)
                                     <div>
                                         Muddat: <span class="font-medium">{{ $due->format('d.m.Y') }}</span>
                                         @if ($isClosed)
@@ -127,10 +169,10 @@
                                 @csrf
                                 @method('PATCH')
                                 <select name="kanban_stage" class="flex-1 border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white">
-                                    <option value="kelib_tushgan" @selected($stageKey === 'kelib_tushgan')>Kelib tushgan</option>
-                                    <option value="qabul_qilingan" @selected($stageKey === 'qabul_qilingan')>Qabul qilingan</option>
-                                    <option value="yuborilgan" @selected($stageKey === 'yuborilgan')>Yuborilgan</option>
-                                    <option value="yakunlangan" @selected($stageKey === 'yakunlangan')>Yakunlangan</option>
+                                    <option value="kelib_tushgan" @selected($currentStage === 'kelib_tushgan')>Kelib tushgan</option>
+                                    <option value="qabul_qilingan" @selected($currentStage === 'qabul_qilingan')>Qabul qilingan</option>
+                                    <option value="yuborilgan" @selected($currentStage === 'yuborilgan')>Yuborilgan</option>
+                                    <option value="yakunlangan" @selected($currentStage === 'yakunlangan')>Yakunlangan</option>
                                 </select>
                                 <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg">
                                     OK
