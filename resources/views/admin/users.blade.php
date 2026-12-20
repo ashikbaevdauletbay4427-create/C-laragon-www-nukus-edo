@@ -57,7 +57,7 @@
                     <div>
                         <label class="block text-xs font-medium text-slate-600 mb-1">Bo‘lim</label>
                         <select name="department_id" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                            @foreach ($departments as $dept)
+                            @foreach ($departments as$dept)
                                 <option value="{{ $dept->id }}">{{ $dept->name }}</option>
                             @endforeach
                         </select>
@@ -82,25 +82,36 @@
     {{-- Xodimlar ro‘yxati --}}
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-5 py-3 border-b border-slate-200 font-semibold text-sm">Xodimlar ro‘yxati</div>
-        <table class="w-full text-sm text-left">
-            <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
-                <tr>
-                    <th class="px-4 py-2.5">F.I.Sh.</th>
-                    <th class="px-4 py-2.5">Login (Email)</th>
-                    <th class="px-4 py-2.5">Bo‘lim</th>
-                    <th class="px-4 py-2.5">Rol</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-                @foreach ($users as $u)
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
                     <tr>
-                        <td class="px-4 py-2.5 font-medium">{{ $u->name }}</td>
-                        <td class="px-4 py-2.5 text-slate-600">{{ $u->email }}</td>
-                        <td class="px-4 py-2.5">{{ $u->department->name ?? '-' }}</td>
-                        <td class="px-4 py-2.5">{{ $u->role }}</td>
+                        <th class="px-4 py-2.5">F.I.Sh.</th>
+                        <th class="px-4 py-2.5">Login (Email)</th>
+                        <th class="px-4 py-2.5">Bo‘lim</th>
+                        <th class="px-4 py-2.5">Rol</th>
+                        <th class="px-4 py-2.5 text-right">Amallar</th>
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-@endsection
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @foreach ($users as$u)
+                        <tr>
+                            <td class="px-4 py-2.5 font-medium">{{ $u->name }}</td>
+                            <td class="px-4 py-2.5 text-slate-600">{{ $u->email }}</td>
+                            <td class="px-4 py-2.5">{{ $u->department->name ?? '-' }}</td>
+                            <td class="px-4 py-2.5">{{ $u->role }}</td>
+                            <td class="px-4 py-2.5 text-right">
+                                <div class="inline-flex items-center gap-2">
+                                    <button type="button"
+                                            onclick="openEditUser({{ $u->id }})"
+                                            class="px-2.5 py-1 text-xs rounded bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">
+                                        Tahrirlash
+                                    </button>
+
+                                    @if (auth()->id() !== $u->id)
+                                        <form method="POST" action="{{ route('admin.users.destroy', $u) }}"
+                                              onsubmit="return confirm('{{ $u->name }} ni o‘chirishni tasdiqlaysizmi?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                    class="px-2.5 py-1 text-xs rounded bg-red-50 text-red-700 border border-red-
