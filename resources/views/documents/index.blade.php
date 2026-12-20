@@ -1,124 +1,118 @@
-<!DOCTYPE html>
-<html lang="uz">
-<head>
-<form method="POST" action="{{ route('logout') }}">
-    @csrf
-    <button type="submit" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded text-sm">
-        Chiqish
-    </button>
-</form>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nukus filiali — EDO Portal</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-100 text-slate-800">
-<div class="max-w-6xl mx-auto p-6 space-y-6">
-    <header class="bg-white rounded-xl p-5 shadow-sm">
-        <h1 class="text-xl font-bold">Nukus filiali — Elektron hujjat aylanishi (MVP)</h1>
-        <p class="text-sm text-slate-500">Jismoniy tarbiya va sport bo‘yicha mutaxassislarni qayta tayyorlash va malakasini oshirish markazi</p>
-    </header>
+@extends('layouts.app')
 
-    @if(session('success'))
-        <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-lg text-sm">
-            {{ session('success') }}
-        </div>
-    @endif
+@section('title', 'Hujjatlar reyestri — Nukus EDO')
+@section('page_title', 'Topshiriqlar / Hujjatlar')
 
-    <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-white p-4 rounded-xl shadow-sm">
-            <div class="text-xs text-slate-500">Jami hujjat</div>
-            <div class="text-2xl font-bold">{{ $stats['total'] }}</div>
-        </div>
-        <div class="bg-white p-4 rounded-xl shadow-sm">
-            <div class="text-xs text-slate-500">Kutilmoqda</div>
-            <div class="text-2xl font-bold text-amber-600">{{ $stats['pending'] }}</div>
-        </div>
-        <div class="bg-white p-4 rounded-xl shadow-sm">
-            <div class="text-xs text-slate-500">Ijroda</div>
-            <div class="text-2xl font-bold text-blue-600">{{ $stats['in_progress'] }}</div>
-        </div>
-        <div class="bg-white p-4 rounded-xl shadow-sm">
-            <div class="text-xs text-slate-500">Tasdiqlangan</div>
-            <div class="text-2xl font-bold text-emerald-600">{{ $stats['approved'] }}</div>
-        </div>
-    </section>
-
-    <section class="bg-white rounded-xl p-5 shadow-sm">
-        <h2 class="font-semibold mb-4">Yangi hujjat yuklash</h2>
-        <form action="{{ route('documents.store') }}" method="POST" enctype="multipart/form-data" class="grid md:grid-cols-3 gap-4">
+@section('content')
+    {{-- Yangi hujjat yuklash kartasi --}}
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 mb-6">
+        <h2 class="text-sm font-semibold text-slate-800 mb-4">Yangi hujjat yuklash</h2>
+        <form action="{{ route('documents.store') }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-4">
             @csrf
-            <input type="text" name="title" placeholder="Hujjat mavzusi" required class="border rounded-lg px-3 py-2 text-sm">
-            <select name="category" class="border rounded-lg px-3 py-2 text-sm">
+            <input type="text" name="title" placeholder="Hujjat mavzusi" required
+                   class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+
+            <select name="type" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="bildirishnoma">Bildirishnoma</option>
                 <option value="buyruq">Buyruq</option>
-                <option value="ariza">Ariza</option>
                 <option value="xat">Xat</option>
-                <option value="hisobot">Hisobot</option>
-                <option value="bayonnoma">Bayonnoma</option>
-                <option value="ejurnal">E-jurnal</option>
+                <option value="ariza">Ariza</option>
             </select>
-            <input type="file" name="file" accept=".pdf,.doc,.docx" required class="border rounded-lg px-3 py-2 text-sm">
-            <select name="department_id" class="border rounded-lg px-3 py-2 text-sm">
+
+            <input type="file" name="file" required
+                   class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+
+            <select name="department_id" required class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="">Bo‘limni tanlang</option>
-                @foreach($departments as $dept)
+                @foreach ($departments ?? [] as $dept)
                     <option value="{{ $dept->id }}">{{ $dept->name }}</option>
                 @endforeach
             </select>
-            <input type="date" name="deadline" class="border rounded-lg px-3 py-2 text-sm">
-            <button type="submit" class="bg-slate-900 text-white rounded-lg px-4 py-2 text-sm font-medium hover:bg-slate-800">
-                Yuklash
+
+            <input type="date" name="due_at"
+                   class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+
+            <button type="submit"
+                    class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg px-4 py-2 transition">
+                + Yuklash
             </button>
         </form>
-    </section>
+    </div>
 
-    <section class="bg-white rounded-xl p-5 shadow-sm overflow-x-auto">
-        <h2 class="font-semibold mb-4">Hujjatlar reyestri</h2>
-        <table class="w-full text-sm text-left">
-            <thead class="border-b text-slate-500">
-                <tr>
-                    <th class="py-2 pr-3">Raqam</th>
-                    <th class="py-2 pr-3">Mavzu</th>
-                    <th class="py-2 pr-3">Turi</th>
-                    <th class="py-2 pr-3">Holat</th>
-                    <th class="py-2 pr-3">Fayl</th>
-                    <th class="py-2">Amal</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y">
-                @forelse($documents as $doc)
+    {{-- Hujjatlar reyestri --}}
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-800">Hujjatlar reyestri</h2>
+            <span class="text-xs text-slate-500">Jami: {{ count($documents ?? []) }} ta</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs text-slate-500 uppercase">
                     <tr>
-                        <td class="py-2.5 pr-3 font-mono">{{ $doc->doc_number }}</td>
-                        <td class="py-2.5 pr-3">{{ $doc->title }}</td>
-                        <td class="py-2.5 pr-3">{{ $doc->category }}</td>
-                        <td class="py-2.5 pr-3">{{ $doc->status }}</td>
-                        <td class="py-2.5 pr-3">
-                          @if ($doc->file_path)
-    <a href="{{ route('documents.file', $doc) }}" target="_blank" class="text-blue-600 underline">Ko‘rish</a>
-@else
-    <span class="text-slate-400">Yo‘q</span>
-@endif
-                        </td>
-                        <td class="py-2.5">
-                            <form action="{{ route('documents.status', $doc) }}" method="POST" class="flex gap-2">
-                                @csrf
-                                @method('PATCH')
-                                <select name="status" class="border rounded px-2 py-1 text-xs">
-                                    <option value="kutilmoqda" @selected($doc->status === 'kutilmoqda')>Kutilmoqda</option>
-                                    <option value="ijroda" @selected($doc->status === 'ijroda')>Ijroda</option>
-                                    <option value="tasdiqlandi" @selected($doc->status === 'tasdiqlandi')>Tasdiqlandi</option>
-                                    <option value="rad_etildi" @selected($doc->status === 'rad_etildi')>Rad etildi</option>
-                                </select>
-                                <button class="bg-slate-200 hover:bg-slate-300 px-2.5 py-1 rounded text-xs">Saqlash</button>
-                            </form>
-                        </td>
+                        <th class="px-4 py-3">Raqam</th>
+                        <th class="px-4 py-3">Mavzu</th>
+                        <th class="px-4 py-3">Turi</th>
+                        <th class="px-4 py-3">Holat</th>
+                        <th class="px-4 py-3">Fayl</th>
+                        <th class="px-4 py-3">Amal</th>
                     </tr>
-                @empty
-                    <tr><td colspan="6" class="py-6 text-center text-slate-400">Hujjatlar hali yo‘q.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </section>
-</div>
-</body>
-</html>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($documents as $doc)
+                        @php
+                            $badge = match($doc->status) {
+                                'tasdiqlandi' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                'ijroda' => 'bg-blue-50 text-blue-700 border-blue-200',
+                                'rad_etildi' => 'bg-red-50 text-red-700 border-red-200',
+                                default => 'bg-amber-50 text-amber-700 border-amber-200',
+                            };
+                        @endphp
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="px-4 py-3 font-medium text-slate-700">{{ $doc->number ?? ('2026/' . $doc->id) }}</td>
+                            <td class="px-4 py-3 text-slate-800">{{ $doc->title ?? $doc->subject }}</td>
+                            <td class="px-4 py-3 text-slate-600 capitalize">{{ $doc->type }}</td>
+                            <td class="px-4 py-3">
+                                <span class="px-2.5 py-1 rounded-full text-xs font-medium border {{ $badge }}">
+                                    {{ $doc->status }}
+                                </span>
+                            </td>
+                            <td class="px-4 py-3">
+                                @if ($doc->file_path)
+                                    <a href="{{ route('documents.file', $doc) }}" target="_blank"
+                                       class="text-blue-600 hover:underline font-medium text-xs">
+                                        Ko‘rish
+                                    </a>
+                                @else
+                                    <span class="text-slate-400 text-xs">Yo‘q</span>
+                                @endif
+                            </td>
+                            <td class="px-4 py-3">
+                                <form action="{{ route('documents.status', $doc) }}" method="POST" class="flex items-center gap-2">
+                                    @csrf
+                                    @method('PATCH')
+                                    <select name="status" class="border border-slate-300 rounded-lg px-2 py-1 text-xs">
+                                        <option value="kutilmoqda" @selected($doc->status === 'kutilmoqda')>Kutilmoqda</option>
+                                        <option value="ijroda" @selected($doc->status === 'ijroda')>Ijroda</option>
+                                        <option value="tasdiqlandi" @selected($doc->status === 'tasdiqlandi')>Tasdiqlandi</option>
+                                        <option value="rad_etildi" @selected($doc->status === 'rad_etildi')>Rad etildi</option>
+                                    </select>
+                                    <button type="submit"
+                                            class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-3 py-1 rounded-lg">
+                                        Saqlash
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">
+                                Hujjat hali yo‘q.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+@endsection
