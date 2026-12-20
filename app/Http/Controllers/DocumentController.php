@@ -143,6 +143,8 @@ class DocumentController extends Controller
 
     public function viewFile(Document $document)
     {
+        $this->authorizeDocumentAccess($document);
+
         [$disk, $path] = $this->resolveDocumentFile($document);
 
         return Storage::disk($disk)->response($path);
@@ -155,6 +157,8 @@ class DocumentController extends Controller
 
     public function download(Document $document)
     {
+        $this->authorizeDocumentAccess($document);
+
         [$disk, $path] = $this->resolveDocumentFile($document);
 
         $extension = pathinfo($path, PATHINFO_EXTENSION);
@@ -162,6 +166,20 @@ class DocumentController extends Controller
         $downloadName = $extension ? ($baseName . '.' . $extension) : $baseName;
 
         return Storage::disk($disk)->download($path, $downloadName);
+    }
+
+    private function authorizeDocumentAccess(Document $document): void
+    {
+        $user = auth()->user();
+        if (!$user || in_array($user->role, ['admin', 'director'], true)) {
+            return;
+        }
+
+        $allowed = (int) $document->receiver_id === (int) $user->id
+            || (int) $document->sender_id === (int) $user->id
+            || (int) $document->department_id === (int) $user->department_id;
+
+        abort_unless($allowed, 403, 'Ushbu hujjat fayliga kirish huquqingiz yo‘q.');
     }
 
     private function resolveDocumentFile(Document $document): array
@@ -174,6 +192,11 @@ class DocumentController extends Controller
             if (Storage::disk($disk)->exists($normalized)) {
                 return [$disk, $normalized];
             }
+        }
+
+        $fallbackLocal = 'public/' . $normalized;
+        if (Storage::disk('local')->exists($fallbackLocal)) {
+            return ['local', $fallbackLocal];
         }
 
         abort(404, 'Fayl serverda mavjud emas (qayta yuklash talab etiladi).');
