@@ -23,6 +23,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/documents', [DocumentController::class, 'store'])->name('documents.store');
     Route::patch('/documents/{document}/status', [DocumentController::class, 'updateStatus'])->name('documents.status');
     Route::get('/documents/{document}/file', [DocumentController::class, 'viewFile'])->name('documents.file');
+    Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [AdminController::class, 'index'])->name('users');

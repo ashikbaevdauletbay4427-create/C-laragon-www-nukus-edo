@@ -141,10 +141,41 @@ class DocumentController extends Controller
         return back()->with('success', 'Ijro holati yangilandi.');
     }
 
+    public function viewFile(Document $document)
+    {
+        [$disk, $path] = $this->resolveDocumentFile($document);
+
+        return Storage::disk($disk)->response($path);
+    }
+
     public function file(Document $document)
     {
-        abort_unless($document->file_path && Storage::disk('public')->exists($document->file_path), 404);
+        return $this->viewFile($document);
+    }
 
-        return Storage::disk('public')->response($document->file_path);
+    public function download(Document $document)
+    {
+        [$disk, $path] = $this->resolveDocumentFile($document);
+
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+        $baseName = preg_replace('/[^\p{L}\p{N}_-]+/u', '_', (string) ($document->doc_number ?: ('hujjat_' . $document->id)));
+        $downloadName = $extension ? ($baseName . '.' . $extension) : $baseName;
+
+        return Storage::disk($disk)->download($path, $downloadName);
+    }
+
+    private function resolveDocumentFile(Document $document): array
+    {
+        abort_unless(!empty($document->file_path), 404, 'Biriktirilgan fayl topilmadi.');
+
+        $normalized = ltrim(preg_replace('#^(storage/|public/)#', '', $document->file_path), '/');
+
+        foreach (['public', 'local'] as $disk) {
+            if (Storage::disk($disk)->exists($normalized)) {
+                return [$disk, $normalized];
+            }
+        }
+
+        abort(404, 'Fayl serverda mavjud emas (qayta yuklash talab etiladi).');
     }
 }
