@@ -5,7 +5,7 @@
 
 @section('content')
     @php
-        $sources =$sources ?? [
+        $sources = $sources ?? [
             'institut' => 'Institut',
             'sport_vazirligi' => 'Sport vazirligi',
             'joqorgi_kenges' => 'Jo‘qorg‘i Kenges',
@@ -14,7 +14,7 @@
             'boshqa_idorlar' => 'Boshqa vazirlik, idora va tashkilotlar',
             'shaxslar' => 'Yuridik va jismoniy shaxslar',
         ];
-        $docTypes =$docTypes ?? [
+        $docTypes = $docTypes ?? [
             'xat' => 'Xat',
             'buyruq' => 'Buyruq',
             'topshiriq' => 'Topshiriq',
@@ -67,7 +67,7 @@
            class="px-3.5 py-1.5 rounded-full border font-medium {{ !request('category') && !request('overdue') && !request('doc_type') && !request('execution_type') ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50' }}">
             Barchasi
         </a>
-        @foreach ($sources as $key =>$label)
+        @foreach ($sources as $key => $label)
             <a href="{{ route('dashboard', array_filter(['category' => $key, 'doc_type' => request('doc_type'), 'execution_type' => request('execution_type')])) }}"
                class="px-3.5 py-1.5 rounded-full border font-medium {{ request('category') === $key ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50' }}">
                 {{ $label }}
@@ -89,7 +89,7 @@
            class="px-3 py-1 rounded-lg border font-medium {{ request('execution_type') === 'malumot_uchun' ? 'bg-cyan-600 text-white border-cyan-600' : 'bg-white text-slate-700 border-slate-200' }}">
             Ma’lumot uchun
         </a>
-        @foreach ($docTypes as $key =>$label)
+        @foreach ($docTypes as $key => $label)
             <a href="{{ route('dashboard', array_filter(['category' => request('category'), 'execution_type' => request('execution_type'), 'doc_type' => $key])) }}"
                class="px-2.5 py-1 rounded-lg border {{ request('doc_type') === $key ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200' }}">
                 {{ $label }}
@@ -99,7 +99,7 @@
 
     {{-- Kanban ustunlari --}}
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 items-start">
-        @foreach ($columns as $stageKey =>$col)
+        @foreach ($columns as $stageKey => $col)
             @php
                 $pill = match($col['color']) {
                     'blue' => 'bg-blue-100 text-blue-700',
@@ -117,18 +117,18 @@
                 </div>
 
                 <div class="space-y-3">
-                    @forelse ($col['items'] as$doc)
+                    @forelse ($col['items'] as $doc)
                         @php
-                            $isClosed = in_array($doc->status, ['bajarildi', 'tasdiqlandi', 'yopilgan'], true) \vert{}\vert{}$doc->kanban_stage === 'yakunlangan';
+                            $isClosed = in_array($doc->status, ['bajarildi', 'tasdiqlandi', 'yopilgan'], true) || $doc->kanban_stage === 'yakunlangan';
                             $isInfo = ($doc->execution_type ?? 'bajarish_uchun') === 'malumot_uchun';
                             $due = $doc->deadline ? \Illuminate\Support\Carbon::parse($doc->deadline)->startOfDay() : null;
                             $diff = $due ? now()->startOfDay()->diffInDays($due, false) : null;
-                            $isOverdue = !$isClosed && !$isInfo && $diff !== null &&$diff < 0;
-                            $sourceLabel =$sources[$doc->category] ?? ($doc->category ?? 'Institut');
-                            $docTypeLabel =$docTypes[$doc->doc_type ?? 'xat'] ?? ($doc->doc_type ?? 'Xat');
-                            $currentStage =$isClosed
+                            $isOverdue = !$isClosed && !$isInfo && $diff !== null && $diff < 0;
+                            $sourceLabel = $sources[$doc->category] ?? ($doc->category ?? 'Institut');
+                            $docTypeLabel = $docTypes[$doc->doc_type ?? 'xat'] ?? ($doc->doc_type ?? 'Xat');
+                            $currentStage = $isClosed
                                 ? 'yakunlangan'
-                                : (in_array($doc->kanban_stage, ['kelib_tushgan', 'qabul_qilingan', 'yuborilgan'], true) ?$doc->kanban_stage : 'kelib_tushgan');
+                                : (in_array($doc->kanban_stage, ['kelib_tushgan', 'qabul_qilingan', 'yuborilgan'], true) ? $doc->kanban_stage : 'kelib_tushgan');
                         @endphp
                         <div class="bg-white rounded-xl border {{ $isOverdue ? 'border-red-300' : 'border-slate-200' }} p-3.5 shadow-sm space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
@@ -188,11 +188,11 @@
                                     </div>
                                 @endif
 
-                                @if ($doc->incomingAttachments &&$doc->incomingAttachments->count())
+                                @if ($doc->incomingAttachments?->count())
                                     <div class="space-y-0.5">
                                         <div class="text-[11px] font-semibold text-slate-600">Kiruvchi ilovalar:</div>
-                                        @foreach ($doc->incomingAttachments as$att)
-                                            <a href="{{ route('documents.attachments.download', [$doc,$att]) }}"
+                                        @foreach ($doc->incomingAttachments as $att)
+                                            <a href="{{ route('documents.attachments.download', [$doc, $att]) }}"
                                                class="block text-[11px] text-blue-600 hover:underline truncate">
                                                 📎 {{ $att->original_name }}
                                             </a>
@@ -200,11 +200,11 @@
                                     </div>
                                 @endif
 
-                                @if ($doc->responseAttachments &&$doc->responseAttachments->count())
+                                @if ($doc->responseAttachments?->count())
                                     <div class="space-y-0.5">
                                         <div class="text-[11px] font-semibold text-purple-700">Javob ilovalari:</div>
-                                        @foreach ($doc->responseAttachments as$att)
-                                            <a href="{{ route('documents.attachments.download', [$doc,$att]) }}"
+                                        @foreach ($doc->responseAttachments as $att)
+                                            <a href="{{ route('documents.attachments.download', [$doc, $att]) }}"
                                                class="block text-[11px] text-purple-700 hover:underline truncate">
                                                 📎 {{ $att->original_name }}
                                             </a>
@@ -219,7 +219,7 @@
                                 </div>
                             @endif
 
-                            @if ($doc->status === 'rad_etildi' &&$doc->rejection_reason)
+                            @if ($doc->status === 'rad_etildi' && $doc->rejection_reason)
                                 <div class="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
                                     Qaytarilgan sabab: {{ $doc->rejection_reason }}
                                 </div>
@@ -245,4 +245,28 @@
                                 <summary class="cursor-pointer text-xs font-medium text-purple-700 hover:underline">
                                     Javob yuborish (ilova bilan)
                                 </summary>
-                                <form method="POST
+                                <form method="POST" action="{{ route('documents.respond', $doc) }}" enctype="multipart/form-data"
+                                      class="mt-2 space-y-1.5">
+                                    @csrf
+                                    <textarea name="response_note" rows="2" required
+                                              placeholder="Javob matnini kiriting..."
+                                              class="w-full border border-purple-200 rounded-lg px-2 py-1.5 text-xs focus:ring-2 focus:ring-purple-500 outline-none">{{ old('response_note', $doc->response_note) }}</textarea>
+                                    <input type="file" name="response_files[]" multiple
+                                           class="w-full text-[11px] file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:bg-purple-50 file:text-purple-700">
+                                    <button type="submit"
+                                            class="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium py-1.5 rounded-lg transition">
+                                        Javobni yuborish
+                                    </button>
+                                </form>
+                            </details>
+                        </div>
+                    @empty
+                        <div class="py-16 text-center text-xs text-slate-400">
+                            Topshiriq yo‘q
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+        @endforeach
+    </div>
+@endsection
