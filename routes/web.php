@@ -14,6 +14,8 @@ Route::middleware('auth')->group(function () {
     });
 Route::patch('/documents/{document}/status', [DocumentController::class, 'updateStatus'])
     ->name('documents.status');
+Route::get('/documents/{document}/file', [App\Http\Controllers\DocumentController::class, 'viewFile'])
+    ->name('documents.file');
     Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
     Route::post('/documents', [DocumentController::class, 'store'])->name('documents.store');
     // Boshqa barcha ichki route'laringizni ham shu guruh ichiga qo'ying

@@ -93,7 +93,11 @@
                         <td class="py-2.5 pr-3">{{ $doc->category }}</td>
                         <td class="py-2.5 pr-3">{{ $doc->status }}</td>
                         <td class="py-2.5 pr-3">
-                            <a href="{{ asset('storage/' . $doc->file_path) }}" target="_blank" class="text-blue-600 underline">Ko‘rish</a>
+                          @if ($doc->file_path)
+    <a href="{{ route('documents.file', $doc) }}" target="_blank" class="text-blue-600 underline">Ko‘rish</a>
+@else
+    <span class="text-slate-400">Yo‘q</span>
+@endif
                         </td>
                         <td class="py-2.5">
                             <form action="{{ route('documents.status', $doc) }}" method="POST" class="flex gap-2">

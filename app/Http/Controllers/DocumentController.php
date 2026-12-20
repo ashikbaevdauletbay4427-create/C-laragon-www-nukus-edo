@@ -100,4 +100,14 @@ class DocumentController extends Controller
 
         return back()->with('success', 'Hujjat holati yangilandi.');
     }
+public function viewFile(\App\Models\Document $document)
+{
+    $path = ltrim(preg_replace('#^(storage/|public/)#', '', (string) $document->file_path), '/');
+
+    if (! $path || ! \Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
+        abort(404, 'Fayl topilmadi (konteyner qayta ishga tushganda o‘chgan bo‘lishi mumkin).');
+    }
+
+    return \Illuminate\Support\Facades\Storage::disk('public')->response($path);
+}
 }
