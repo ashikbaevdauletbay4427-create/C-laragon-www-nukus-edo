@@ -1,14 +1,19 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentController;
+use Illuminate\Support\Facades\Route;
 
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login')->middleware('guest');
-Route::post('/login', [AuthController::class, 'login'])->name('login.post')->middleware('guest');
-Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+});
+
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->name('logout')
+    ->middleware('auth');
 
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
@@ -19,12 +24,15 @@ Route::middleware('auth')->group(function () {
     Route::patch('/documents/{document}/status', [DocumentController::class, 'updateStatus'])->name('documents.status');
     Route::get('/documents/{document}/file', [DocumentController::class, 'viewFile'])->name('documents.file');
 
-    Route::get('/admin/users', [AdminController::class, 'index'])->name('admin.users');
-    Route::post('/admin/departments', [AdminController::class, 'storeDepartment'])->name('admin.departments.store');
-    Route::post('/admin/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
-Route::put('/admin/users/{user}', [AdminController::class, 'updateUser'])->name('admin.users.update');
-Route::delete('/admin/users/{user}', [AdminController::class, 'destroyUser'])->name('admin.users.destroy');
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('/users', [AdminController::class, 'index'])->name('users');
 
-Route::put('/admin/departments/{department}', [AdminController::class, 'updateDepartment'])->name('admin.departments.update');
-Route::delete('/admin/departments/{department}', [AdminController::class, 'destroyDepartment'])->name('admin.departments.destroy');
+        Route::post('/departments', [AdminController::class, 'storeDepartment'])->name('departments.store');
+        Route::put('/departments/{department}', [AdminController::class, 'updateDepartment'])->name('departments.update');
+        Route::delete('/departments/{department}', [AdminController::class, 'destroyDepartment'])->name('departments.destroy');
+
+        Route::post('/users', [AdminController::class, 'storeUser'])->name('users.store');
+        Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('users.update');
+        Route::delete('/users/{user}', [AdminController::class, 'destroyUser'])->name('users.destroy');
+    });
 });

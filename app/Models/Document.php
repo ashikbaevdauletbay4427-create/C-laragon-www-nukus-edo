@@ -9,12 +9,24 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Document extends Model
 {
     protected $fillable = [
-        'doc_number', 'title', 'description', 'category', 'file_path',
-        'sender_id', 'receiver_id', 'department_id', 'status', 'deadline', 'qr_code',
+        'doc_number',
+        'title',
+        'description',
+        'category',
+        'file_path',
+        'sender_id',
+        'receiver_id',
+        'department_id',
+        'status',
+        'deadline',
+        'qr_code',
+        'rejection_reason',
+        'completed_at',
     ];
 
     protected $casts = [
         'deadline' => 'date',
+        'completed_at' => 'datetime',
     ];
 
     public function sender(): BelongsTo
