@@ -22,8 +22,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
     Route::post('/documents', [DocumentController::class, 'store'])->name('documents.store');
     Route::patch('/documents/{document}/status', [DocumentController::class, 'updateStatus'])->name('documents.status');
+    Route::post('/documents/{document}/respond', [DocumentController::class, 'respond'])->name('documents.respond');
     Route::get('/documents/{document}/file', [DocumentController::class, 'viewFile'])->name('documents.file');
     Route::get('/documents/{document}/download', [DocumentController::class, 'download'])->name('documents.download');
+    Route::get('/documents/{document}/attachments/{attachment}/download', [DocumentController::class, 'downloadAttachment'])
+        ->name('documents.attachments.download');
 
     Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/users', [AdminController::class, 'index'])->name('users');

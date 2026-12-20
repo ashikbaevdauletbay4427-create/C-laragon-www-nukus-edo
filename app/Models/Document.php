@@ -19,6 +19,8 @@ class Document extends Model
         'doc_type',
         'execution_type',
         'file_path',
+        'first_viewed_at',
+        'viewed_by',
         'sender_id',
         'receiver_id',
         'department_id',
@@ -28,6 +30,9 @@ class Document extends Model
         'deadline',
         'qr_code',
         'rejection_reason',
+        'response_note',
+        'responded_at',
+        'responded_by',
         'completed_at',
     ];
 
@@ -35,6 +40,8 @@ class Document extends Model
     {
         return [
             'deadline' => 'date',
+            'first_viewed_at' => 'datetime',
+            'responded_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
     }
@@ -54,8 +61,33 @@ class Document extends Model
         return $this->belongsTo(User::class, 'receiver_id');
     }
 
+    public function viewer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'viewed_by');
+    }
+
+    public function responder(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responded_by');
+    }
+
     public function logs(): HasMany
     {
         return $this->hasMany(DocumentLog::class);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(DocumentAttachment::class);
+    }
+
+    public function incomingAttachments(): HasMany
+    {
+        return $this->hasMany(DocumentAttachment::class)->where('kind', 'incoming');
+    }
+
+    public function responseAttachments(): HasMany
+    {
+        return $this->hasMany(DocumentAttachment::class)->where('kind', 'response');
     }
 }

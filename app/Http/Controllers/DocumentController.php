@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Department;
 use App\Models\Document;
+use App\Models\DocumentAttachment;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
@@ -13,10 +15,16 @@ class DocumentController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Document::with(['department', 'sender', 'receiver']);
+        $query = Document::with([
+            'department',
+            'sender',
+            'receiver',
+            'incomingAttachments',
+            'responseAttachments',
+        ]);
 
         $user = auth()->user();
-        $isGlobalViewer = $user && in_array($user->role, ['admin', 'director'], true);
+        $isGlobalViewer = $user && $user->hasGlobalDocumentAccess();
 
         if ($user && !$isGlobalViewer) {
             $allowedDeptIds = $this->allowedDepartmentIds($user);
@@ -25,7 +33,7 @@ class DocumentController extends Controller
                 $q->where('receiver_id', $user->id)
                     ->orWhere('sender_id', $user->id);
 
-                if (!empty($allowedDeptIds)) {
+                if ($user->isUnitHead() && !empty($allowedDeptIds)) {
                     $q->orWhereIn('department_id', $allowedDeptIds);
                 }
             });
@@ -74,44 +82,62 @@ class DocumentController extends Controller
             'receiver_id' => 'nullable|exists:users,id',
             'deadline' => $isInfoOnly ? 'nullable|date' : 'required|date',
             'description' => 'nullable|string',
-            'file' => 'nullable|file|max:10240',
+            'file' => 'nullable|file|max:20480',
+            'attachments' => 'nullable|array|max:10',
+            'attachments.*' => 'file|max:20480',
         ]);
 
-        $filePath = null;
-        if ($request->hasFile('file')) {
-            $filePath = $request->file('file')->store('documents', 'public');
-        }
+        DB::transaction(function () use ($request, $data, $isInfoOnly) {
+            $filePath = null;
+            if ($request->hasFile('file')) {
+                $filePath = $request->file('file')->store('documents', 'public');
+            }
 
-        $seq = (Document::max('id') ?? 0) + 1;
-        $docNumber = now()->format('Y/m') . '-' . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
+            $seq = (Document::max('id') ?? 0) + 1;
+            $docNumber = now()->format('Y/m') . '-' . str_pad((string) $seq, 3, '0', STR_PAD_LEFT);
 
-        $document = Document::create([
-            'doc_number' => $docNumber,
-            'title' => $data['title'],
-            'description' => $data['description'] ?? null,
-            'category' => $data['category'],
-            'doc_type' => $data['doc_type'],
-            'execution_type' => $data['execution_type'],
-            'file_path' => $filePath,
-            'sender_id' => auth()->id(),
-            'receiver_id' => $data['receiver_id'] ?? null,
-            'department_id' => $data['department_id'],
-            'status' => $isInfoOnly ? 'tasdiqlandi' : 'kutilmoqda',
-            'kanban_stage' => $isInfoOnly ? 'yakunlangan' : 'kelib_tushgan',
-            'priority' => $isInfoOnly ? 'past' : 'orta',
-            'deadline' => $data['deadline'] ?? null,
-            'completed_at' => $isInfoOnly ? now() : null,
-        ]);
-
-        if (method_exists($document, 'logs')) {
-            $document->logs()->create([
-                'user_id' => auth()->id(),
-                'action' => 'created',
-                'note' => 'Hujjat yaratildi (' . $data['doc_type'] . ', ' . $data['execution_type'] . ').',
+            $document = Document::create([
+                'doc_number' => $docNumber,
+                'title' => $data['title'],
+                'description' => $data['description'] ?? null,
+                'category' => $data['category'],
+                'doc_type' => $data['doc_type'],
+                'execution_type' => $data['execution_type'],
+                'file_path' => $filePath,
+                'sender_id' => auth()->id(),
+                'receiver_id' => $data['receiver_id'] ?? null,
+                'department_id' => $data['department_id'],
+                'status' => $isInfoOnly ? 'tasdiqlandi' : 'kutilmoqda',
+                'kanban_stage' => $isInfoOnly ? 'yakunlangan' : 'kelib_tushgan',
+                'priority' => $isInfoOnly ? 'past' : 'orta',
+                'deadline' => $data['deadline'] ?? null,
+                'completed_at' => $isInfoOnly ? now() : null,
             ]);
-        }
 
-        return redirect()->route('documents.index')->with('success', 'Topshiriq / hujjat muvaffaqiyatli yuborildi.');
+            if ($request->hasFile('attachments')) {
+                foreach ($request->file('attachments') as $file) {
+                    $path = $file->store("documents/{$document->id}/incoming", 'public');
+                    $document->attachments()->create([
+                        'kind' => 'incoming',
+                        'original_name' => $file->getClientOriginalName(),
+                        'file_path' => $path,
+                        'mime_type' => $file->getClientMimeType(),
+                        'size' => $file->getSize() ?? 0,
+                        'uploaded_by' => auth()->id(),
+                    ]);
+                }
+            }
+
+            if (method_exists($document, 'logs')) {
+                $document->logs()->create([
+                    'user_id' => auth()->id(),
+                    'action' => 'created',
+                    'note' => 'Hujjat yaratildi (' . $data['doc_type'] . ', ' . $data['execution_type'] . ').',
+                ]);
+            }
+        });
+
+        return redirect()->route('documents.index')->with('success', 'Topshiriq / hujjat va ilovalar muvaffaqiyatli yuborildi.');
     }
 
     public function updateStatus(Request $request, Document $document)
@@ -155,9 +181,55 @@ class DocumentController extends Controller
         return back()->with('success', 'Ijro holati yangilandi.');
     }
 
+    public function respond(Request $request, Document $document)
+    {
+        $this->authorizeDocumentAccess($document);
+
+        $data = $request->validate([
+            'response_note' => 'required|string|max:5000',
+            'response_files' => 'nullable|array|max:10',
+            'response_files.*' => 'file|max:20480',
+        ]);
+
+        DB::transaction(function () use ($request, $document, $data) {
+            if ($request->hasFile('response_files')) {
+                foreach ($request->file('response_files') as $file) {
+                    $path = $file->store("documents/{$document->id}/responses", 'public');
+                    $document->attachments()->create([
+                        'kind' => 'response',
+                        'original_name' => $file->getClientOriginalName(),
+                        'file_path' => $path,
+                        'mime_type' => $file->getClientMimeType(),
+                        'size' => $file->getSize() ?? 0,
+                        'uploaded_by' => auth()->id(),
+                    ]);
+                }
+            }
+
+            $document->forceFill([
+                'response_note' => $data['response_note'],
+                'responded_at' => now(),
+                'responded_by' => auth()->id(),
+                'kanban_stage' => 'yuborilgan',
+                'status' => 'ijroda',
+            ])->save();
+
+            if (method_exists($document, 'logs')) {
+                $document->logs()->create([
+                    'user_id' => auth()->id(),
+                    'action' => 'responded',
+                    'note' => 'Javob va ilovalar yuborildi (bosqich: yuborilgan).',
+                ]);
+            }
+        });
+
+        return back()->with('success', 'Javob va ilovalar yuborildi. Hujjat «Yuborilgan» bo‘limiga o‘tkazildi.');
+    }
+
     public function viewFile(Document $document)
     {
         $this->authorizeDocumentAccess($document);
+        $this->markAsAcceptedIfNeeded($document, 'viewed');
 
         [$disk, $path] = $this->resolveDocumentFile($document);
 
@@ -172,6 +244,7 @@ class DocumentController extends Controller
     public function download(Document $document)
     {
         $this->authorizeDocumentAccess($document);
+        $this->markAsAcceptedIfNeeded($document, 'downloaded');
 
         [$disk, $path] = $this->resolveDocumentFile($document);
 
@@ -180,6 +253,53 @@ class DocumentController extends Controller
         $downloadName = $extension ? ($baseName . '.' . $extension) : $baseName;
 
         return Storage::disk($disk)->download($path, $downloadName);
+    }
+
+    public function downloadAttachment(Document $document, DocumentAttachment $attachment)
+    {
+        $this->authorizeDocumentAccess($document);
+        abort_unless((int) $attachment->document_id === (int) $document->id, 404);
+
+        if ($attachment->kind === 'incoming') {
+            $this->markAsAcceptedIfNeeded($document, 'attachment_downloaded');
+        }
+
+        abort_unless(Storage::disk('public')->exists($attachment->file_path), 404, 'Ilova fayli topilmadi.');
+
+        return Storage::disk('public')->download($attachment->file_path, $attachment->original_name);
+    }
+
+    private function markAsAcceptedIfNeeded(Document $document, string $reason): void
+    {
+        $user = auth()->user();
+        if (!$user) {
+            return;
+        }
+
+        $updates = [];
+        if (Schema::hasColumn('documents', 'first_viewed_at') && is_null($document->first_viewed_at)) {
+            $updates['first_viewed_at'] = now();
+            $updates['viewed_by'] = $user->id;
+        }
+
+        if ($document->kanban_stage === 'kelib_tushgan') {
+            $updates['kanban_stage'] = 'qabul_qilingan';
+            if ($document->status === 'kutilmoqda') {
+                $updates['status'] = 'ijroda';
+            }
+        }
+
+        if (!empty($updates)) {
+            $document->forceFill($updates)->save();
+
+            if (method_exists($document, 'logs')) {
+                $document->logs()->create([
+                    'user_id' => $user->id,
+                    'action' => $reason,
+                    'note' => 'Hujjat ochildi/yuklandi — avtomatik «Qabul qilingan» bosqichiga o‘tdi.',
+                ]);
+            }
+        }
     }
 
     private function allowedDepartmentIds(?User $user): array
@@ -203,7 +323,7 @@ class DocumentController extends Controller
         $user = auth()->user();
         abort_unless($user, 401);
 
-        if (in_array($user->role, ['admin', 'director'], true)) {
+        if ($user->hasGlobalDocumentAccess()) {
             return;
         }
 
@@ -211,7 +331,10 @@ class DocumentController extends Controller
 
         $allowed = (int) $document->receiver_id === (int) $user->id
             || (int) $document->sender_id === (int) $user->id
-            || in_array((int) $document->department_id, array_map('intval', $allowedDeptIds), true);
+            || (
+                $user->isUnitHead()
+                && in_array((int) $document->department_id, array_map('intval', $allowedDeptIds), true)
+            );
 
         abort_unless($allowed, 403, 'Ushbu hujjat fayliga kirish huquqingiz yo‘q.');
     }
