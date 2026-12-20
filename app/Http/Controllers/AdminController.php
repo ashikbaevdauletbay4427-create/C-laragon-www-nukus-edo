@@ -84,7 +84,7 @@ class AdminController extends Controller
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:6',
             'department_id' => 'required|exists:departments,id',
-            'role' => 'required|in:admin,director,head,staff',
+            'role' => 'required|in:admin,director,deputy_director,head,staff',
             'position' => 'nullable|string|max:150',
         ]);
 
@@ -109,8 +109,8 @@ class AdminController extends Controller
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => ['nullable', 'string', 'min:6'],
             'department_id' => ['required', 'exists:departments,id'],
-            'role' => ['required', 'in:admin,director,head,staff'],
-            'position' => ['nullable', 'string|max:150'],
+            'role' => ['required', 'in:admin,director,deputy_director,head,staff'],
+            'position' => ['nullable', 'string', 'max:150'],
         ]);
 
         $payload = [
