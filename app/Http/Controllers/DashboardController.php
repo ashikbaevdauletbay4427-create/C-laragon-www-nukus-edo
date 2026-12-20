@@ -34,10 +34,28 @@ class DashboardController extends Controller
         $query = Document::with(['department', 'receiver', 'sender']);
 
         $user = auth()->user();
-        if ($user && !in_array($user->role, ['admin', 'director'], true)) {
-            $query->where(function ($q) use ($user) {
-                $q->where('receiver_id', $user->id)
-                    ->orWhere('department_id', $user->department_id);
+        $isGlobalViewer = $user && in_array($user->role, ['admin', 'director'], true);
+
+        if ($user && !$isGlobalViewer) {
+            $managedDeptIds = Schema::hasColumn('departments', 'head_id')
+                ? Department::where('head_id', $user->id)->pluck('id')->all()
+                : [];
+
+            $allowedDeptIds = array_values(array_unique(array_filter(array_merge(
+                [$user->department_id],
+                $managedDeptIds
+            ))));
+
+            $query->where(function ($q) use ($user, $allowedDeptIds) {
+                $q->where('receiver_id', $user->id);
+
+                if (Schema::hasColumn('documents', 'sender_id')) {
+                    $q->orWhere('sender_id', $user->id);
+                }
+
+                if (!empty($allowedDeptIds)) {
+                    $q->orWhereIn('department_id', $allowedDeptIds);
+                }
             });
         }
 
@@ -135,7 +153,10 @@ class DashboardController extends Controller
             ],
         ];
 
-        $departments = Department::orderBy('name')->get();
+        $departments = $isGlobalViewer
+            ? Department::orderBy('name')->get()
+            : Department::whereIn('id', $allowedDeptIds ?? [])->orderBy('name')->get();
+
         $sources = self::SOURCES;
         $docTypes = self::DOC_TYPES;
 
@@ -144,6 +165,26 @@ class DashboardController extends Controller
 
     public function moveStage(Request $request, Document $document)
     {
+        $user = $request->user();
+        $isGlobalViewer = $user && in_array($user->role, ['admin', 'director'], true);
+
+        $managedDeptIds = ($user && Schema::hasColumn('departments', 'head_id'))
+            ? Department::where('head_id', $user->id)->pluck('id')->all()
+            : [];
+
+        $allowedDeptIds = $user
+            ? array_values(array_unique(array_filter(array_merge([$user->department_id], $managedDeptIds))))
+            : [];
+
+        $canAccess = $isGlobalViewer
+            || ($user && (
+                $document->receiver_id === $user->id
+                || (Schema::hasColumn('documents', 'sender_id') && $document->sender_id === $user->id)
+                || in_array($document->department_id, $allowedDeptIds, true)
+            ));
+
+        abort_unless($canAccess, 403);
+
         $data = $request->validate([
             'kanban_stage' => 'required|in:kelib_tushgan,qabul_qilingan,yuborilgan,yakunlangan',
         ]);

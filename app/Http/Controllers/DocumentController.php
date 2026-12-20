@@ -16,10 +16,18 @@ class DocumentController extends Controller
         $query = Document::with(['department', 'sender', 'receiver']);
 
         $user = auth()->user();
-        if ($user && !in_array($user->role, ['admin', 'director'], true)) {
-            $query->where(function ($q) use ($user) {
+        $isGlobalViewer = $user && in_array($user->role, ['admin', 'director'], true);
+
+        if ($user && !$isGlobalViewer) {
+            $allowedDeptIds = $this->allowedDepartmentIds($user);
+
+            $query->where(function ($q) use ($user, $allowedDeptIds) {
                 $q->where('receiver_id', $user->id)
-                    ->orWhere('department_id', $user->department_id);
+                    ->orWhere('sender_id', $user->id);
+
+                if (!empty($allowedDeptIds)) {
+                    $q->orWhereIn('department_id', $allowedDeptIds);
+                }
             });
         }
 
@@ -43,7 +51,11 @@ class DocumentController extends Controller
         }
 
         $documents = $query->latest()->get();
-        $departments = Department::orderBy('name')->get();
+
+        $departments = $isGlobalViewer
+            ? Department::orderBy('name')->get()
+            : Department::whereIn('id', $this->allowedDepartmentIds($user))->orderBy('name')->get();
+
         $users = User::with('department')->orderBy('name')->get();
 
         return view('documents.index', compact('documents', 'departments', 'users'));
@@ -104,6 +116,8 @@ class DocumentController extends Controller
 
     public function updateStatus(Request $request, Document $document)
     {
+        $this->authorizeDocumentAccess($document);
+
         $data = $request->validate([
             'status' => 'required|in:kutilmoqda,ijroda,bajarildi,rad_etildi',
             'rejection_reason' => 'nullable|string|max:500',
@@ -168,16 +182,36 @@ class DocumentController extends Controller
         return Storage::disk($disk)->download($path, $downloadName);
     }
 
+    private function allowedDepartmentIds(?User $user): array
+    {
+        if (!$user) {
+            return [];
+        }
+
+        $headDeptIds = Schema::hasColumn('departments', 'head_id')
+            ? Department::where('head_id', $user->id)->pluck('id')->all()
+            : [];
+
+        return array_values(array_unique(array_filter(array_merge(
+            [$user->department_id],
+            $headDeptIds
+        ))));
+    }
+
     private function authorizeDocumentAccess(Document $document): void
     {
         $user = auth()->user();
-        if (!$user || in_array($user->role, ['admin', 'director'], true)) {
+        abort_unless($user, 401);
+
+        if (in_array($user->role, ['admin', 'director'], true)) {
             return;
         }
 
+        $allowedDeptIds = $this->allowedDepartmentIds($user);
+
         $allowed = (int) $document->receiver_id === (int) $user->id
             || (int) $document->sender_id === (int) $user->id
-            || (int) $document->department_id === (int) $user->department_id;
+            || in_array((int) $document->department_id, array_map('intval', $allowedDeptIds), true);
 
         abort_unless($allowed, 403, 'Ushbu hujjat fayliga kirish huquqingiz yo‘q.');
     }
