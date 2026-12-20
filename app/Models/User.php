@@ -39,15 +39,47 @@ class User extends Authenticatable
 
     public function hasGlobalDocumentAccess(): bool
     {
-        $role = Str::lower(trim((string) $this->role));
+        $role = Str::lower(trim((string)$this->role));
 
         return in_array($role, ['admin', 'director', 'rector', 'direktor', 'rahbar'], true);
     }
 
+    public function canDecideDocumentExecution(): bool
+    {
+        if ($this->hasGlobalDocumentAccess()) {
+            return true;
+        }
+
+        $role = Str::lower(trim((string)$this->role));
+        $position = Str::lower(trim((string)$this->position));
+
+        if (in_array($role, [
+            'super_admin',
+            'deputy_director',
+            'vice_director',
+            'zam_direktor',
+            'direktor_orinbosari',
+            'direktor_o‘rinbosari',
+            'prorector',
+            'proraktor',
+        ], true)) {
+            return true;
+        }
+
+        return Str::contains($position, [
+            'direktor o‘rinbosar',
+            'direktor orinbosar',
+            'zam direktor',
+            'o‘rinbosar',
+            'orinbosar',
+            'prorektor',
+        ]);
+    }
+
     public function isUnitHead(): bool
     {
-        $role = Str::lower(trim((string) $this->role));
-        $position = Str::lower(trim((string) $this->position));
+        $role = Str::lower(trim((string)$this->role));
+        $position = Str::lower(trim((string)$this->position));
 
         if (in_array($role, [
             'unit_head',

@@ -195,26 +195,43 @@ class DashboardController extends Controller
 
         $stage = $data['kanban_stage'];
 
+        $canDecide = method_exists($user, 'canDecideDocumentExecution')
+            && $user->canDecideDocumentExecution();
+
+        if ($stage === 'yakunlangan' && !$canDecide) {
+            abort(403, 'Hujjatni yakunlangan deb faqat direktor yoki direktor o‘rinbosari belgilaydi.');
+        }
+
+        $closedStatuses = ['bajarildi', 'tasdiqlandi', 'yopilgan'];
+        $wasClosed = in_array($document->status, $closedStatuses, true) || $document->kanban_stage === 'yakunlangan';
+
         $payload = [
             'kanban_stage' => $stage,
             'status' => match ($stage) {
                 'yakunlangan' => 'bajarildi',
                 'kelib_tushgan' => 'kutilmoqda',
-                default => 'ijroda',
+                default => ($wasClosed && !$canDecide) ? $document->status : 'ijroda',
             },
         ];
 
-        if (Schema::hasColumn('documents', 'completed_at')) {
-            $payload['completed_at'] = $stage === 'yakunlangan' ? now() : null;
+        if ($stage === 'yakunlangan') {
+            $payload['kanban_stage'] = 'yakunlangan';
+            if (Schema::hasColumn('documents', 'completed_at')) {
+                $payload['completed_at'] = $document->completed_at ?? now();
+            }
+        } elseif ($wasClosed && !$canDecide) {
+            $payload['kanban_stage'] = 'yakunlangan';
+        } elseif (Schema::hasColumn('documents', 'completed_at')) {
+            $payload['completed_at'] = null;
         }
 
         $document->forceFill($payload)->save();
 
         if (method_exists($document, 'logs')) {
             $document->logs()->create([
-                'user_id' => auth()->id(),
+                'user_id' => $user->id,
                 'action' => 'stage_moved',
-                'note' => 'Kanban bosqichi o‘zgartirildi: ' . $stage,
+                'note' => 'Kanban bosqichi o‘zgartirildi: ' . $payload['kanban_stage'],
             ]);
         }
 

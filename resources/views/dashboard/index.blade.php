@@ -23,6 +23,7 @@
             'bayonnoma' => 'Bayonnoma',
             'murojaat' => 'Murojaat',
         ];
+        $canDecide = auth()->user()?->canDecideDocumentExecution() ?? false;
     @endphp
 
     @if (session('success'))
@@ -233,14 +234,16 @@
                                     <option value="kelib_tushgan" @selected($currentStage === 'kelib_tushgan')>Kelib tushgan</option>
                                     <option value="qabul_qilingan" @selected($currentStage === 'qabul_qilingan')>Qabul qilingan</option>
                                     <option value="yuborilgan" @selected($currentStage === 'yuborilgan')>Yuborilgan</option>
-                                    <option value="yakunlangan" @selected($currentStage === 'yakunlangan')>Yakunlangan</option>
+                                    @if ($canDecide || $currentStage === 'yakunlangan')
+                                        <option value="yakunlangan" @selected($currentStage === 'yakunlangan')>Yakunlangan</option>
+                                    @endif
                                 </select>
                                 <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg">
                                     OK
                                 </button>
                             </form>
 
-                            {{-- Tezkor javob va ilova yuborish (avtomatik Yuborilgan bosqichiga o‘tadi) --}}
+                            {{-- Tezkor javob va ilova yuborish --}}
                             <details class="border-t border-slate-100 pt-2">
                                 <summary class="cursor-pointer text-xs font-medium text-purple-700 hover:underline">
                                     Javob yuborish (ilova bilan)

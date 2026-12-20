@@ -5,7 +5,7 @@
 
 @section('content')
     @php
-        $sourceLabels = [
+        $sourceLabels = $sourceLabels ?? [
             'institut' => 'Institut',
             'sport_vazirligi' => 'Sport vazirligi',
             'joqorgi_kenges' => 'Jo‘qorg‘i Kenges',
@@ -14,7 +14,7 @@
             'boshqa_idorlar' => 'Boshqa vazirlik, idora va tashkilotlar',
             'shaxslar' => 'Yuridik va jismoniy shaxslar',
         ];
-        $docTypeLabels = [
+        $docTypeLabels = $docTypeLabels ?? [
             'xat' => 'Xat',
             'buyruq' => 'Buyruq',
             'topshiriq' => 'Topshiriq',
@@ -27,6 +27,7 @@
             'bajarish_uchun' => 'Bajarish uchun',
             'malumot_uchun' => 'Ma’lumot uchun',
         ];
+        $canDecide = auth()->user()?->canDecideDocumentExecution() ?? false;
     @endphp
 
     @if (session('success'))
@@ -164,14 +165,14 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($documents as $doc)
                         @php
-                            $isDone = in_array($doc->status, ['bajarildi', 'tasdiqlandi'], true);
+                            $isDone = in_array($doc->status, ['bajarildi', 'tasdiqlandi', 'yopilgan'], true);
                             $isInfo = ($doc->execution_type ?? 'bajarish_uchun') === 'malumot_uchun';
                             $dueDate = $doc->deadline ? \Illuminate\Support\Carbon::parse($doc->deadline)->startOfDay() : null;
                             $daysLeft = $dueDate ? now()->startOfDay()->diffInDays($dueDate, false) : null;
                             $isOverdue = !$isDone && !$isInfo && $daysLeft !== null && $daysLeft < 0;
 
                             $badge = match($doc->status) {
-                                'bajarildi', 'tasdiqlandi' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                'bajarildi', 'tasdiqlandi', 'yopilgan' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
                                 'rad_etildi' => 'bg-red-50 text-red-700 border-red-200',
                                 'ijroda' => 'bg-blue-50 text-blue-700 border-blue-200',
                                 default => 'bg-amber-50 text-amber-700 border-amber-200',
@@ -293,26 +294,32 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 space-y-2 min-w-[260px]">
-                                <form action="{{ route('documents.status', $doc) }}" method="POST" class="space-y-1.5">
-                                    @csrf
-                                    @method('PATCH')
-                                    <div class="flex items-center gap-1.5">
-                                        <select name="status" onchange="toggleReason(this)"
-                                                class="border border-slate-300 rounded-lg px-2 py-1 text-xs flex-1">
-                                            <option value="kutilmoqda" @selected($doc->status === 'kutilmoqda')>Kutilmoqda</option>
-                                            <option value="ijroda" @selected($doc->status === 'ijroda')>Ijroda</option>
-                                            <option value="bajarildi" @selected(in_array($doc->status, ['bajarildi', 'tasdiqlandi'], true))>Bajarildi</option>
-                                            <option value="rad_etildi" @selected($doc->status === 'rad_etildi')>Rad etib qaytarish</option>
-                                        </select>
-                                        <button type="submit"
-                                                class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-2.5 py-1 rounded-lg">
-                                            Saqlash
-                                        </button>
+                                @if ($canDecide)
+                                    <form action="{{ route('documents.status', $doc) }}" method="POST" class="space-y-1.5">
+                                        @csrf
+                                        @method('PATCH')
+                                        <div class="flex items-center gap-1.5">
+                                            <select name="status" onchange="toggleReason(this)"
+                                                    class="border border-slate-300 rounded-lg px-2 py-1 text-xs flex-1">
+                                                <option value="kutilmoqda" @selected($doc->status === 'kutilmoqda')>Kutilmoqda</option>
+                                                <option value="ijroda" @selected($doc->status === 'ijroda')>Ijroda</option>
+                                                <option value="bajarildi" @selected(in_array($doc->status, ['bajarildi', 'tasdiqlandi', 'yopilgan'], true))>Bajarildi</option>
+                                                <option value="rad_etildi" @selected($doc->status === 'rad_etildi')>Rad etib qaytarish</option>
+                                            </select>
+                                            <button type="submit"
+                                                    class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-2.5 py-1 rounded-lg">
+                                                Qaror
+                                            </button>
+                                        </div>
+                                        <input type="text" name="rejection_reason" value="{{ $doc->rejection_reason }}"
+                                               placeholder="Qaytarish sababi..."
+                                               class="reason-input w-full border border-red-300 rounded-lg px-2 py-1 text-xs {{ $doc->status === 'rad_etildi' ? '' : 'hidden' }}">
+                                    </form>
+                                @else
+                                    <div class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                                        Bajarilganligini direktor / o‘rinbosar hal qiladi
                                     </div>
-                                    <input type="text" name="rejection_reason" value="{{ $doc->rejection_reason }}"
-                                           placeholder="Qaytarish sababi..."
-                                           class="reason-input w-full border border-red-300 rounded-lg px-2 py-1 text-xs {{ $doc->status === 'rad_etildi' ? '' : 'hidden' }}">
-                                </form>
+                                @endif
 
                                 <form action="{{ route('documents.respond', $doc) }}" method="POST" enctype="multipart/form-data"
                                       class="border-t border-slate-200 pt-2 space-y-1.5">

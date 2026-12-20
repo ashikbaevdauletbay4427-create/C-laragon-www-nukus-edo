@@ -40,7 +40,12 @@ class DocumentController extends Controller
         }
 
         if ($request->filled('status')) {
-            $query->where('status', $request->string('status')->toString());
+            $status = $request->string('status')->toString();
+            if ($status === 'bajarildi') {
+                $query->whereIn('status', ['bajarildi', 'tasdiqlandi', 'yopilgan']);
+            } else {
+                $query->where('status', $status);
+            }
         }
 
         if ($request->filled('doc_type')) {
@@ -60,9 +65,10 @@ class DocumentController extends Controller
 
         $documents = $query->latest()->get();
 
+        $allowedDeptIds = $this->allowedDepartmentIds($user);
         $departments = $isGlobalViewer
             ? Department::orderBy('name')->get()
-            : Department::whereIn('id', $this->allowedDepartmentIds($user))->orderBy('name')->get();
+            : Department::whereIn('id', $allowedDeptIds)->orderBy('name')->get();
 
         $users = User::with('department')->orderBy('name')->get();
 
@@ -144,6 +150,13 @@ class DocumentController extends Controller
     {
         $this->authorizeDocumentAccess($document);
 
+        $user = $request->user();
+        abort_unless(
+            $user && method_exists($user, 'canDecideDocumentExecution') && $user->canDecideDocumentExecution(),
+            403,
+            'Hujjatni bajarilgan yoki rad etilgan deb faqat direktor yoki direktor o‘rinbosari hal qiladi.'
+        );
+
         $data = $request->validate([
             'status' => 'required|in:kutilmoqda,ijroda,bajarildi,rad_etildi',
             'rejection_reason' => 'nullable|string|max:500',
@@ -172,13 +185,13 @@ class DocumentController extends Controller
 
         if (method_exists($document, 'logs')) {
             $document->logs()->create([
-                'user_id' => auth()->id(),
+                'user_id' => $user->id,
                 'action' => 'status_updated',
-                'note' => 'Holat: ' . $data['status'],
+                'note' => 'Rahbariyat qarori — holat: ' . $data['status'],
             ]);
         }
 
-        return back()->with('success', 'Ijro holati yangilandi.');
+        return back()->with('success', 'Ijro qarori saqlandi.');
     }
 
     public function respond(Request $request, Document $document)
@@ -191,7 +204,10 @@ class DocumentController extends Controller
             'response_files.*' => 'file|max:20480',
         ]);
 
-        DB::transaction(function () use ($request, $document, $data) {
+        $isClosed = in_array($document->status, ['bajarildi', 'tasdiqlandi', 'yopilgan'], true)
+            || $document->kanban_stage === 'yakunlangan';
+
+        DB::transaction(function () use ($request, $document, $data, $isClosed) {
             if ($request->hasFile('response_files')) {
                 foreach ($request->file('response_files') as $file) {
                     $path = $file->store("documents/{$document->id}/responses", 'public');
@@ -210,20 +226,27 @@ class DocumentController extends Controller
                 'response_note' => $data['response_note'],
                 'responded_at' => now(),
                 'responded_by' => auth()->id(),
-                'kanban_stage' => 'yuborilgan',
-                'status' => 'ijroda',
+                'kanban_stage' => $isClosed ? 'yakunlangan' : 'yuborilgan',
+                'status' => $isClosed ? $document->status : 'ijroda',
             ])->save();
 
             if (method_exists($document, 'logs')) {
                 $document->logs()->create([
                     'user_id' => auth()->id(),
                     'action' => 'responded',
-                    'note' => 'Javob va ilovalar yuborildi (bosqich: yuborilgan).',
+                    'note' => $isClosed
+                        ? 'Yakunlangan hujjatga qo‘shimcha javob va ilovalar yuborildi.'
+                        : 'Javob va ilovalar yuborildi (bosqich: yuborilgan).',
                 ]);
             }
         });
 
-        return back()->with('success', 'Javob va ilovalar yuborildi. Hujjat «Yuborilgan» bo‘limiga o‘tkazildi.');
+        return back()->with(
+            'success',
+            $isClosed
+                ? 'Javob va ilovalar saqlandi.'
+                : 'Javob va ilovalar yuborildi. Hujjat «Yuborilgan» bo‘limiga o‘tkazildi.'
+        );
     }
 
     public function viewFile(Document $document)
@@ -264,22 +287,31 @@ class DocumentController extends Controller
             $this->markAsAcceptedIfNeeded($document, 'attachment_downloaded');
         }
 
-        abort_unless(Storage::disk('public')->exists($attachment->file_path), 404, 'Ilova fayli topilmadi.');
+        [$disk, $path] = $this->resolveStoredPath($attachment->file_path, 'Ilova fayli topilmadi.');
 
-        return Storage::disk('public')->download($attachment->file_path, $attachment->original_name);
+        return Storage::disk($disk)->download($path, $attachment->original_name);
     }
 
     private function markAsAcceptedIfNeeded(Document $document, string $reason): void
     {
         $user = auth()->user();
-        if (!$user) {
+        if (!$user || $user->hasGlobalDocumentAccess()) {
+            return;
+        }
+
+        $isClosed = in_array($document->status, ['bajarildi', 'tasdiqlandi', 'yopilgan'], true)
+            || $document->kanban_stage === 'yakunlangan';
+
+        if ($isClosed) {
             return;
         }
 
         $updates = [];
         if (Schema::hasColumn('documents', 'first_viewed_at') && is_null($document->first_viewed_at)) {
             $updates['first_viewed_at'] = now();
-            $updates['viewed_by'] = $user->id;
+            if (Schema::hasColumn('documents', 'viewed_by')) {
+                $updates['viewed_by'] = $user->id;
+            }
         }
 
         if ($document->kanban_stage === 'kelib_tushgan') {
@@ -343,7 +375,12 @@ class DocumentController extends Controller
     {
         abort_unless(!empty($document->file_path), 404, 'Biriktirilgan fayl topilmadi.');
 
-        $normalized = ltrim(preg_replace('#^(storage/|public/)#', '', $document->file_path), '/');
+        return $this->resolveStoredPath($document->file_path, 'Fayl serverda mavjud emas (qayta yuklash talab etiladi).');
+    }
+
+    private function resolveStoredPath(string $filePath, string $notFoundMessage): array
+    {
+        $normalized = ltrim(preg_replace('#^(storage/|public/)#', '', $filePath), '/');
 
         foreach (['public', 'local'] as $disk) {
             if (Storage::disk($disk)->exists($normalized)) {
@@ -356,6 +393,6 @@ class DocumentController extends Controller
             return ['local', $fallbackLocal];
         }
 
-        abort(404, 'Fayl serverda mavjud emas (qayta yuklash talab etiladi).');
+        abort(404, $notFoundMessage);
     }
 }
