@@ -14,7 +14,16 @@
             'boshqa_idorlar' => 'Boshqa vazirlik, idora va tashkilotlar',
             'shaxslar' => 'Yuridik va jismoniy shaxslar',
         ];
-        $docTypeLabels = [ 'xat' => 'Xat', 'buyruq' => 'Buyruq', 'topshiriq' => 'Topshiriq', 'bildirishnoma' => 'Bildirishnoma', 'qaror' => 'Qaror', 'bayonnoma' => 'Bayonnoma', 'murojaat' => 'Murojaat', ];$execTypeLabels = [
+        $docTypeLabels = [
+            'xat' => 'Xat',
+            'buyruq' => 'Buyruq',
+            'topshiriq' => 'Topshiriq',
+            'bildirishnoma' => 'Bildirishnoma',
+            'qaror' => 'Qaror',
+            'bayonnoma' => 'Bayonnoma',
+            'murojaat' => 'Murojaat',
+        ];
+        $execTypeLabels = [
             'bajarish_uchun' => 'Bajarish uchun',
             'malumot_uchun' => 'Ma’lumot uchun',
         ];
@@ -43,8 +52,8 @@
                    class="md:col-span-2 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
 
             <select name="category" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                @foreach ($sourceLabels as $key =>$label)
-                    <option value="{{ $key }}" @selected(old('category', 'institut') === $key)>{{$label }}</option>
+                @foreach ($sourceLabels as $key => $label)
+                    <option value="{{ $key }}" @selected(old('category', 'institut') === $key)>{{ $label }}</option>
                 @endforeach
             </select>
 
@@ -55,8 +64,8 @@
             </div>
 
             <select name="doc_type" class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
-                @foreach ($docTypeLabels as $key =>$label)
-                    <option value="{{ $key }}" @selected(old('doc_type', 'xat') === $key)>{{$label }}</option>
+                @foreach ($docTypeLabels as $key => $label)
+                    <option value="{{ $key }}" @selected(old('doc_type', 'xat') === $key)>{{ $label }}</option>
                 @endforeach
             </select>
 
@@ -69,7 +78,7 @@
             <select name="department_id" id="deptSelect" required
                     class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="">Bo‘limni tanlang</option>
-                @foreach ($departments as$dept)
+                @foreach ($departments as $dept)
                     <option value="{{ $dept->id }}" @selected((string) old('department_id') === (string) $dept->id)>
                         {{ $dept->name }}
                     </option>
@@ -79,10 +88,10 @@
             <select name="receiver_id" id="receiverSelect"
                     class="border border-slate-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 outline-none">
                 <option value="">Umumiy bo‘limga yuborilsin</option>
-                @foreach ($users as$u)
+                @foreach ($users as $u)
                     <option value="{{ $u->id }}" data-dept="{{ $u->department_id }}"
                             @selected((string) old('receiver_id') === (string) $u->id)>
-                        {{ $u->name }} ({{$u->department->name ?? 'Bo‘limsiz' }})
+                        {{ $u->name }} ({{ $u->department->name ?? 'Bo‘limsiz' }})
                     </option>
                 @endforeach
             </select>
@@ -153,13 +162,13 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @forelse ($documents as$doc)
+                    @forelse ($documents as $doc)
                         @php
                             $isDone = in_array($doc->status, ['bajarildi', 'tasdiqlandi'], true);
                             $isInfo = ($doc->execution_type ?? 'bajarish_uchun') === 'malumot_uchun';
                             $dueDate = $doc->deadline ? \Illuminate\Support\Carbon::parse($doc->deadline)->startOfDay() : null;
                             $daysLeft = $dueDate ? now()->startOfDay()->diffInDays($dueDate, false) : null;
-                            $isOverdue = !$isDone && !$isInfo && $daysLeft !== null &&$daysLeft < 0;
+                            $isOverdue = !$isDone && !$isInfo && $daysLeft !== null && $daysLeft < 0;
 
                             $badge = match($doc->status) {
                                 'bajarildi', 'tasdiqlandi' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -223,4 +232,149 @@
                             </td>
                             <td class="px-4 py-3 text-xs max-w-xs">
                                 <span class="px-2.5 py-1 rounded-full font-medium border {{ $badge }}">
-                                    {{ $doc->status === 'rad_etildi' ? 'Rad etib qaytarildi' : ($isDone ? 'Bajarildi
+                                    {{ $doc->status === 'rad_etildi' ? 'Rad etib qaytarildi' : ($isDone ? 'Bajarildi' : $doc->status) }}
+                                </span>
+                                @if ($doc->first_viewed_at)
+                                    <div class="mt-1 text-[11px] text-slate-500">
+                                        Ko‘rilgan: {{ $doc->first_viewed_at->format('d.m.Y H:i') }}
+                                    </div>
+                                @endif
+                                @if ($doc->status === 'rad_etildi' && $doc->rejection_reason)
+                                    <div class="mt-1.5 text-red-700 bg-red-50 border border-red-100 rounded px-2 py-1">
+                                        Sabab: {{ $doc->rejection_reason }}
+                                    </div>
+                                @endif
+                                @if ($doc->response_note)
+                                    <div class="mt-1.5 text-purple-900 bg-purple-50 border border-purple-200 rounded px-2 py-1">
+                                        <span class="font-semibold">Javob:</span> {{ $doc->response_note }}
+                                        @if ($doc->responded_at)
+                                            <div class="text-[10px] text-purple-600 mt-0.5">
+                                                {{ $doc->responded_at->format('d.m.Y H:i') }}
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="px-4 py-3 text-xs space-y-1.5">
+                                @if ($doc->file_path)
+                                    <div class="flex items-center gap-2 whitespace-nowrap">
+                                        <a href="{{ route('documents.file', $doc) }}" target="_blank"
+                                           class="text-blue-600 hover:underline font-medium">Ko‘rish</a>
+                                        <span class="text-slate-300">|</span>
+                                        <a href="{{ route('documents.download', $doc) }}"
+                                           class="text-emerald-700 hover:underline font-medium">Yuklab olish</a>
+                                    </div>
+                                @else
+                                    <span class="text-slate-400">Asosiy fayl yo‘q</span>
+                                @endif
+
+                                @if ($doc->incomingAttachments?->count())
+                                    <div class="pt-1 border-t border-slate-100 space-y-0.5">
+                                        <div class="text-[11px] font-semibold text-slate-600">Kiruvchi ilovalar:</div>
+                                        @foreach ($doc->incomingAttachments as $att)
+                                            <a href="{{ route('documents.attachments.download', [$doc, $att]) }}"
+                                               class="block text-blue-600 hover:underline truncate max-w-[190px]">
+                                                📎 {{ $att->original_name }}
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                @if ($doc->responseAttachments?->count())
+                                    <div class="pt-1 border-t border-slate-100 space-y-0.5">
+                                        <div class="text-[11px] font-semibold text-purple-700">Javob ilovalari:</div>
+                                        @foreach ($doc->responseAttachments as $att)
+                                            <a href="{{ route('documents.attachments.download', [$doc, $att]) }}"
+                                               class="block text-purple-700 hover:underline truncate max-w-[190px]">
+                                                📎 {{ $att->original_name }}
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="px-4 py-3 space-y-2 min-w-[260px]">
+                                <form action="{{ route('documents.status', $doc) }}" method="POST" class="space-y-1.5">
+                                    @csrf
+                                    @method('PATCH')
+                                    <div class="flex items-center gap-1.5">
+                                        <select name="status" onchange="toggleReason(this)"
+                                                class="border border-slate-300 rounded-lg px-2 py-1 text-xs flex-1">
+                                            <option value="kutilmoqda" @selected($doc->status === 'kutilmoqda')>Kutilmoqda</option>
+                                            <option value="ijroda" @selected($doc->status === 'ijroda')>Ijroda</option>
+                                            <option value="bajarildi" @selected(in_array($doc->status, ['bajarildi', 'tasdiqlandi'], true))>Bajarildi</option>
+                                            <option value="rad_etildi" @selected($doc->status === 'rad_etildi')>Rad etib qaytarish</option>
+                                        </select>
+                                        <button type="submit"
+                                                class="bg-slate-800 hover:bg-slate-900 text-white text-xs px-2.5 py-1 rounded-lg">
+                                            Saqlash
+                                        </button>
+                                    </div>
+                                    <input type="text" name="rejection_reason" value="{{ $doc->rejection_reason }}"
+                                           placeholder="Qaytarish sababi..."
+                                           class="reason-input w-full border border-red-300 rounded-lg px-2 py-1 text-xs {{ $doc->status === 'rad_etildi' ? '' : 'hidden' }}">
+                                </form>
+
+                                <form action="{{ route('documents.respond', $doc) }}" method="POST" enctype="multipart/form-data"
+                                      class="border-t border-slate-200 pt-2 space-y-1.5">
+                                    @csrf
+                                    <textarea name="response_note" rows="2" required
+                                              placeholder="Javob matnini kiriting..."
+                                              class="w-full border border-purple-200 rounded-lg px-2 py-1 text-xs focus:ring-2 focus:ring-purple-500 outline-none">{{ old('response_note', $doc->response_note) }}</textarea>
+                                    <input type="file" name="response_files[]" multiple
+                                           class="w-full text-[11px] file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:bg-purple-50 file:text-purple-700">
+                                    <button type="submit"
+                                            class="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-medium py-1.5 rounded-lg transition">
+                                        Javob yuborish (Yuborilgan)
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-sm">
+                                Topshiriq hali yo‘q.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        const deptSelect = document.getElementById('deptSelect');
+        const receiverSelect = document.getElementById('receiverSelect');
+        const execTypeSelect = document.getElementById('execTypeSelect');
+        const deadlineInput = document.getElementById('deadlineInput');
+        const allReceiverOptions = receiverSelect ? Array.from(receiverSelect.options).slice(1) : [];
+
+        function filterReceiversByDept() {
+            const deptId = deptSelect?.value || '';
+            allReceiverOptions.forEach(opt => {
+                const matches = !deptId || opt.dataset.dept === deptId;
+                opt.hidden = !matches;
+                if (!matches && receiverSelect && receiverSelect.value === opt.value) {
+                    receiverSelect.value = '';
+                }
+            });
+        }
+
+        deptSelect?.addEventListener('change', filterReceiversByDept);
+        filterReceiversByDept();
+
+        function syncDeadlineRequirement() {
+            if (!execTypeSelect || !deadlineInput) return;
+            const isInfo = execTypeSelect.value === 'malumot_uchun';
+            deadlineInput.required = !isInfo;
+            deadlineInput.placeholder = isInfo ? 'Muddat (ixtiyoriy)' : '';
+        }
+        execTypeSelect?.addEventListener('change', syncDeadlineRequirement);
+        syncDeadlineRequirement();
+
+        function toggleReason(selectEl) {
+            const input = selectEl.closest('form')?.querySelector('.reason-input');
+            if (!input) return;
+            input.classList.toggle('hidden', selectEl.value !== 'rad_etildi');
+        }
+    </script>
+@endsection
